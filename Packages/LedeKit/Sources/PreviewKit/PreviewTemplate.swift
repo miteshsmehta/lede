@@ -126,7 +126,13 @@ enum PreviewTemplate {
         scrollQueued = true;
         requestAnimationFrame(() => {
           scrollQueued = false;
-          window.webkit?.messageHandlers?.lede?.postMessage({ type: 'scroll', line: lineForY(window.scrollY) });
+          const view = window.innerHeight;
+          window.webkit?.messageHandlers?.lede?.postMessage({
+            type: 'scroll',
+            line: lineForY(window.scrollY),
+            reading: lineForY(window.scrollY + view * 0.3),
+            atEnd: window.scrollY + view >= document.documentElement.scrollHeight - 4,
+          });
         });
       }, { passive: true });
 
