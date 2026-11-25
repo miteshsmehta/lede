@@ -120,6 +120,27 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
             arguments: ["html": html, "paper": paper],
             contentWorld: .page
         )
+        if appearanceName == .darkAqua {
+            // WebKit evaluates `prefers-color-scheme` as light when printing, so a dark PDF would get the
+            // light palette inside the margins. Make the dark rules unconditional for this page.
+            _ = try await webView.callAsyncJavaScript(
+                """
+                const pin = (rules) => {
+                  for (const rule of rules) {
+                    if (rule instanceof CSSMediaRule && rule.media.mediaText.includes('prefers-color-scheme: dark')) {
+                      rule.media.mediaText = 'all';
+                    } else if (rule.cssRules) {
+                      pin(rule.cssRules);
+                    }
+                  }
+                };
+                for (const sheet of document.styleSheets) pin(sheet.cssRules);
+                document.documentElement.style.colorScheme = 'dark';
+                """,
+                arguments: [:],
+                contentWorld: .page
+            )
+        }
         return webView
     }
 
