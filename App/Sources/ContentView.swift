@@ -70,7 +70,7 @@ struct ContentView: View {
                     stats: stats,
                     lineCount: lineCount
                 )
-                .frame(width: 268)
+                .frame(width: 290)
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
             panes
