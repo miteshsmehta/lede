@@ -200,14 +200,23 @@ extension MarkdownTextEditor.Coordinator {
     }
 
     @objc func boundsDidChange(_ notification: Notification) {
-        guard !isFollowing, let line = topLine() else { return }
-        sync?.editorDidScroll(to: line)
+        guard !isFollowing, let line = topLine(), let textView, let scrollView else { return }
+        let clip = scrollView.contentView.bounds
+        let atEnd = clip.maxY >= textView.frame.height - 4
+        let reading = self.line(atY: clip.minY + clip.height * 0.3)
+        sync?.editorDidScroll(to: line, reading: reading, atEnd: atEnd)
     }
 
     /// Fractional source line at the top of the visible text.
     func topLine() -> Double? {
-        guard let textView, let scrollView else { return nil }
-        let y = max(0, scrollView.contentView.bounds.minY - textView.textContainerOrigin.y)
+        guard let scrollView else { return nil }
+        return line(atY: scrollView.contentView.bounds.minY)
+    }
+
+    /// Fractional source line at a y position in the text view.
+    func line(atY viewY: CGFloat) -> Double? {
+        guard let textView else { return nil }
+        let y = max(0, viewY - textView.textContainerOrigin.y)
         if let layout = textView.textLayoutManager, let content = layout.textContentManager {
             guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) else {
                 return y <= 0 ? 1 : Double(lines.lineCount)
