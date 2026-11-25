@@ -27,7 +27,7 @@ public final class StaticPreview: NSObject, WKNavigationDelegate {
             await withCheckedContinuation { loaded = $0 }
         }
         _ = try? await webView.callAsyncJavaScript(
-            "lede.setLayout(layout); lede.setContent(html); await lede.settle();",
+            "document.body.classList.add('static'); lede.setLayout(layout); lede.setContent(html); await lede.settle();",
             arguments: ["html": html, "layout": layout.rawValue],
             contentWorld: .page
         )

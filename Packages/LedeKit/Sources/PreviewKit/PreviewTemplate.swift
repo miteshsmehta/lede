@@ -69,6 +69,7 @@ enum PreviewTemplate {
         root.querySelectorAll('img').forEach((img) => {
           const src = img.getAttribute('src');
           if (!src || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/') || src.startsWith('#')) return;
+          img.addEventListener('error', () => img.classList.add('missing'), { once: true });
           img.src = 'lede-asset://doc/' + src.replace(/^\\.\\//, '');
         });
       }
