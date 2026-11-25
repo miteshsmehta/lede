@@ -61,9 +61,47 @@ targets:
         product: EditorKit
       - package: LedeKit
         product: PreviewKit
+      - target: LedeQuickLook
+        embed: true
+        codeSign: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.miteshsmehta.lede
+        CODE_SIGN_STYLE: Automatic
+  LedeQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - QuickLook/Sources
+    info:
+      path: QuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: Lede Quick Look
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: false
+            QLSupportedContentTypes: [net.daringfireball.markdown]
+            QLSupportsSearchableItems: false
+    entitlements:
+      path: QuickLook/LedeQuickLook.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+        # WKWebView's helper processes need this inside the sandbox; nothing remote is loaded.
+        com.apple.security.network.client: true
+    dependencies:
+      - package: LedeKit
+        product: MarkdownRender
+      - package: LedeKit
+        product: Theming
+      - package: LedeKit
+        product: PreviewKit
+      - sdk: QuickLookUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.miteshsmehta.lede.quicklook
         CODE_SIGN_STYLE: Automatic
   LedeUITests:
     type: bundle.ui-testing
