@@ -1,14 +1,17 @@
 import AppKit
+import MarkdownCore
 import SwiftUI
 
 /// Markdown source editor backed by `NSTextView` (TextKit 2), with live, theme-aware highlighting.
 public struct MarkdownTextEditor: NSViewRepresentable {
     @Binding public var text: String
     public var style: EditorStyle
+    public var sync: ScrollSync?
 
-    public init(text: Binding<String>, style: EditorStyle) {
+    public init(text: Binding<String>, style: EditorStyle, sync: ScrollSync? = nil) {
         _text = text
         self.style = style
+        self.sync = sync
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -30,6 +33,7 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 28, height: 28)
         textView.string = text
         context.coordinator.apply(style, to: textView)
+        context.coordinator.attach(scrollView: scrollView, textView: textView, sync: sync)
         return scrollView
     }
 
@@ -38,8 +42,10 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         context.coordinator.text = $text
         if textView.string != text {
             textView.string = text
+            context.coordinator.textChanged()
             context.coordinator.rehighlight(textView)
         }
+        context.coordinator.attach(scrollView: scrollView, textView: textView, sync: sync)
         context.coordinator.apply(style, to: textView)
     }
 
@@ -53,7 +59,12 @@ public struct MarkdownTextEditor: NSViewRepresentable {
             bar.isHidden = true
             return bar
         }()
-        private weak var textView: NSTextView?
+        weak var textView: NSTextView?
+        weak var scrollView: NSScrollView?
+        weak var sync: ScrollSync?
+        var cachedLines: LineIndex?
+        /// True while scrolling to follow the preview, so that scroll isn't reported back.
+        var isFollowing = false
 
         init(text: Binding<String>, style: EditorStyle) {
             self.text = text
@@ -139,6 +150,7 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         public func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             text.wrappedValue = textView.string
+            textChanged()
             pendingHighlight?.cancel()
             if (textView.string as NSString).length <= Self.immediateHighlightLimit {
                 rehighlight(textView)
@@ -153,3 +165,108 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         }
     }
 }
+
+// MARK: Scroll sync
+
+extension MarkdownTextEditor.Coordinator {
+    func attach(scrollView: NSScrollView, textView: NSTextView, sync: ScrollSync?) {
+        if self.scrollView !== scrollView {
+            self.scrollView = scrollView
+            self.textView = textView
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(boundsDidChange(_:)),
+                name: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView
+            )
+        }
+        guard self.sync !== sync else { return }
+        self.sync = sync
+        sync?.scrollEditor = { [weak self] line, animated in
+            self?.scroll(to: line, placeCaret: animated)
+        }
+    }
+
+    func textChanged() {
+        cachedLines = nil
+    }
+
+    private var lines: LineIndex {
+        if let cachedLines { return cachedLines }
+        let index = LineIndex(textView?.string ?? "")
+        cachedLines = index
+        return index
+    }
+
+    @objc func boundsDidChange(_ notification: Notification) {
+        guard !isFollowing, let line = topLine(), let textView, let scrollView else { return }
+        let clip = scrollView.contentView.bounds
+        let atEnd = clip.maxY >= textView.frame.height - 4
+        let reading = self.line(atY: clip.minY + clip.height * 0.3)
+        sync?.editorDidScroll(to: line, reading: reading, atEnd: atEnd)
+    }
+
+    /// Fractional source line at the top of the visible text.
+    func topLine() -> Double? {
+        guard let scrollView else { return nil }
+        return line(atY: scrollView.contentView.bounds.minY)
+    }
+
+    /// Fractional source line at a y position in the text view.
+    func line(atY viewY: CGFloat) -> Double? {
+        guard let textView else { return nil }
+        let y = max(0, viewY - textView.textContainerOrigin.y)
+        if let layout = textView.textLayoutManager, let content = layout.textContentManager {
+            guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) else {
+                return y <= 0 ? 1 : Double(lines.lineCount)
+            }
+            let offset = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+            let frame = fragment.layoutFragmentFrame
+            let fraction = frame.height > 0 ? min(max((y - frame.minY) / frame.height, 0), 0.999) : 0
+            return Double(lines.line(atOffset: offset)) + fraction
+        }
+        guard let layout = textView.layoutManager, let container = textView.textContainer else { return nil }
+        let glyph = layout.glyphIndex(for: CGPoint(x: 0, y: y), in: container)
+        return Double(lines.line(atOffset: layout.characterIndexForGlyph(at: glyph)))
+    }
+
+    /// Scrolls so the given fractional source line sits at the top, without reporting back to the sync.
+    func scroll(to line: Double, placeCaret: Bool) {
+        guard let textView, let scrollView else { return }
+        let whole = max(1, Int(line.rounded(.down)))
+        let fraction = line - Double(whole)
+        let offset = lines.offset(ofLine: whole)
+        var y: CGFloat
+        if let layout = textView.textLayoutManager, let content = layout.textContentManager {
+            let start = content.documentRange.location
+            guard let location = content.location(start, offsetBy: offset),
+                  let upTo = NSTextRange(location: start, end: location) else { return }
+            layout.ensureLayout(for: upTo)
+            guard let fragment = layout.textLayoutFragment(for: location) else { return }
+            let frame = fragment.layoutFragmentFrame
+            y = frame.minY + CGFloat(fraction) * frame.height
+        } else if let layout = textView.layoutManager {
+            let glyphs = layout.numberOfGlyphs
+            guard glyphs > 0 else { return }
+            let glyph = min(layout.glyphIndexForCharacter(at: offset), glyphs - 1)
+            let rect = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            y = rect.minY + CGFloat(fraction) * rect.height
+        } else {
+            return
+        }
+        y += textView.textContainerOrigin.y
+        if placeCaret {
+            // Leave a little air above a heading the outline jumped to.
+            y -= textView.textContainerInset.height
+            textView.setSelectedRange(NSRange(location: offset, length: 0))
+        }
+        let clip = scrollView.contentView
+        let maxY = max(0, textView.frame.height - clip.bounds.height)
+        isFollowing = true
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(max(0, y), maxY)))
+        scrollView.reflectScrolledClipView(clip)
+        isFollowing = false
+    }
+}
+

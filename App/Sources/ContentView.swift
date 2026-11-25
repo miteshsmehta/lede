@@ -39,6 +39,11 @@ struct ContentView: View {
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
+    @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
+    @AppStorage(SettingsKey.showOutline) private var showOutline = true
+    @State private var sync = ScrollSync()
+    @State private var outline: [OutlineItem] = []
+    @State private var stats = TextStats("")
     @State private var imageFolder: URL?
     @State private var needsImageAccess = false
     @State private var watcher: FileWatcher?
@@ -54,9 +59,52 @@ struct ContentView: View {
     }
 
     var body: some View {
+        HStack(spacing: 0) {
+            if showOutline {
+                OutlineSidebar(
+                    items: outline,
+                    sync: sync,
+                    style: outlineStyle,
+                    fallbackTitle: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
+                    stats: stats
+                )
+                .frame(width: 290)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+            panes
+        }
+        .animation(.easeInOut(duration: 0.22), value: showOutline)
+        .onAppear { sync.isEnabled = syncScrolling }
+        .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
+    }
+
+    /// The heading face in use: the reader's override, else the theme's.
+    private var headingFontCSS: String {
+        FontChoice.heading.first { $0.id == headingFont && !$0.css.isEmpty }?.css ?? theme.fonts.heading
+    }
+
+    private var outlineStyle: OutlineStyle {
+        let colors = EditorStyle(theme: theme)
+        return OutlineStyle(
+            background: Color(nsColor: colors.codeBackground).opacity(0.55),
+            rule: Color(nsColor: colors.heading).opacity(0.08),
+            heading: Color(nsColor: colors.heading),
+            text: Color(nsColor: colors.text),
+            muted: Color(nsColor: colors.muted),
+            accent: Color(nsColor: colors.accent),
+            headingFamily: FontChoice.family(cssStack: headingFontCSS),
+            bodyFamily: FontChoice.family(cssStack: bodyFontCSS)
+        )
+    }
+
+    private var bodyFontCSS: String {
+        FontChoice.body.first { $0.id == bodyFont && !$0.css.isEmpty }?.css ?? theme.fonts.body
+    }
+
+    private var panes: some View {
         HSplitView {
             if mode != .preview {
-                MarkdownTextEditor(text: $document.text, style: EditorStyle(theme: theme, size: CGFloat(Zoom.editorBaseSize * textScale)))
+                MarkdownTextEditor(text: $document.text, style: EditorStyle(theme: theme, size: CGFloat(Zoom.editorBaseSize * textScale)), sync: sync)
                     .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
             }
             if mode != .editor {
@@ -65,7 +113,8 @@ struct ContentView: View {
                     themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
                     fullWidth: fullWidth,
                     documentDirectory: imageFolder,
-                    scale: textScale
+                    scale: textScale,
+                    sync: sync
                 )
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -77,6 +126,14 @@ struct ContentView: View {
         }
         .frame(minWidth: 640, minHeight: 420)
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    showOutline.toggle()
+                } label: {
+                    Label("Contents", systemImage: "list.bullet.indent")
+                }
+                .help(showOutline ? "Hide contents" : "Show contents")
+            }
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $mode) {
                     ForEach(ViewMode.allCases) { mode in
@@ -111,6 +168,8 @@ struct ContentView: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             renderedHTML = HTMLRenderer().render(document.text)
+            outline = Outline.items(in: MarkdownParser().parse(document.text))
+            stats = TextStats(document.text)
             updateImageAccess()
         }
         .onAppear { startWatching() }

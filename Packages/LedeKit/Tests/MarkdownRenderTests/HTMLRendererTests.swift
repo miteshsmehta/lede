@@ -6,7 +6,7 @@ import Testing
 
     @Test func rendersHeadingsAndEmphasis() {
         let html = renderer.render("# Hello\n\nSome *emphasis* and **strong** text.")
-        #expect(html.contains("<h1>Hello</h1>"))
+        #expect(html.contains("<h1 data-line=\"1\" data-end=\"2\">Hello</h1>"))
         #expect(html.contains("<em>emphasis</em>"))
         #expect(html.contains("<strong>strong</strong>"))
     }
@@ -17,7 +17,45 @@ import Testing
         | - | - |
         | 1 | 2 |
         """)
-        #expect(html.contains("<table>"))
+        #expect(html.contains("<table data-line=\"1\""))
+    }
+}
+
+@Suite struct SourceLineTests {
+    let renderer = HTMLRenderer()
+
+    @Test func tagsTopLevelBlocksWithLines() {
+        let html = renderer.render("""
+        # Title
+
+        First paragraph
+        still first.
+
+        ---
+
+        - one
+        - two
+        """)
+        #expect(html.contains("<p data-line=\"3\" data-end=\"5\">"))
+        #expect(html.contains("<hr data-line=\"6\" data-end=\"7\" />"))
+        #expect(html.contains("<ul data-line=\"8\" data-end=\"10\">"))
+        #expect(!html.contains("<li data-line"))
+    }
+
+    @Test func keepsLineNumbersAfterFootnoteDefinitions() {
+        let html = renderer.render("""
+        A[^1].
+
+        [^1]: Note.
+
+        # After
+        """)
+        #expect(html.contains("<h1 data-line=\"5\""))
+    }
+
+    @Test func leavesRawHTMLUntouched() {
+        let html = renderer.render("<div class=\"x\">raw</div>\n")
+        #expect(html.contains("<div class=\"x\">raw</div>"))
     }
 }
 
