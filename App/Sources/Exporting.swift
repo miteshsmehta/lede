@@ -64,7 +64,7 @@ struct ExportContext {
                 try await work(exporter)
             } catch {
                 let alert = NSAlert(error: error)
-                if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+                if let window { alert.beginSheetModal(for: window, completionHandler: nil) } else { alert.runModal() }
             }
         }
     }

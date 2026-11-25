@@ -245,6 +245,8 @@ a.footnote-back { border-bottom: 0; font-family: var(--font-heading); }
 /* Print and PDF: page-width text at a print size, nothing split awkwardly. */
 @media print {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Paper is white; an off-white page would stop at the print margins. */
+  html, body { background: #fff; }
   body { font-size: calc(var(--body-size) * 0.8); }
   #content, body.full-width #content { max-width: none; padding: 0; }
   body.wide #content > * { width: auto !important; margin-left: 0 !important; }

@@ -159,13 +159,17 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
         }
     }
 
-    @objc private func printOperationDidRun(
+    /// AppKit calls this on a background thread when the operation runs without panels (PDF export),
+    /// so hop back to the main actor before touching state.
+    @objc nonisolated private func printOperationDidRun(
         _ operation: NSPrintOperation,
         success: Bool,
         contextInfo: UnsafeMutableRawPointer?
     ) {
-        printed?.resume(returning: success)
-        printed = nil
+        Task { @MainActor in
+            self.printed?.resume(returning: success)
+            self.printed = nil
+        }
     }
 }
 

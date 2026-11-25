@@ -302,7 +302,9 @@ enum PreviewTemplate {
         async settle() {
           await rendering;
           await document.fonts.ready;
-          await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+          // A timer, not requestAnimationFrame: the export renders in an offscreen window, where
+          // WebKit doesn't run animation frames, so a frame callback would never come.
+          await new Promise((resolve) => setTimeout(resolve, 30));
           markBreakouts();
         },
         /// A standalone copy of the rendered page: no scripts, plus the font families actually used.
@@ -318,7 +320,7 @@ enum PreviewTemplate {
           viewport.content = 'width=device-width, initial-scale=1';
           head.prepend(viewport);
           const families = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, ''));
-          return { html: '<!doctype html>\n' + root.outerHTML, families: [...new Set(families)] };
+          return { html: '<!doctype html>\\n' + root.outerHTML, families: [...new Set(families)] };
         },
         setTheme(css) {
           document.getElementById('theme').textContent = css;
