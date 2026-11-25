@@ -56,7 +56,14 @@ struct ExportContext {
 
     @MainActor
     private func run(_ work: @escaping @MainActor (DocumentExporter) async throws -> Void) {
-        let exporter = DocumentExporter(html: html, themeCSS: themeCSS, documentDirectory: documentDirectory, title: title)
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let exporter = DocumentExporter(
+            html: html,
+            themeCSS: themeCSS,
+            documentDirectory: documentDirectory,
+            title: title,
+            dark: dark
+        )
         let window = NSApp.keyWindow
         Task { @MainActor in
             defer { exporter.close() }

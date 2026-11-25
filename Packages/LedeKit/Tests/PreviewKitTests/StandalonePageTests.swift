@@ -11,6 +11,19 @@ import Testing
         #expect(result.contains("p { color: red; }"))
     }
 
+    @Test func pinsDarkModeForDarkExports() {
+        let css = "@media (prefers-color-scheme: dark) { :root { --bg: #000; } }"
+        let result = StandalonePage.finish(css, keepingFamilies: [], dark: true) { _ in nil }
+        #expect(result.contains("@media all { :root { --bg: #000; } }"))
+    }
+
+    @Test func parsesComputedColors() {
+        let color = DocumentExporter.color(css: "rgb(20, 22, 31)")
+        #expect(color != nil)
+        #expect(abs((color?.redComponent ?? 0) - 20.0 / 255) < 0.001)
+        #expect(DocumentExporter.color(css: "transparent") == nil)
+    }
+
     @Test func keepsAndEmbedsOnlyUsedFonts() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
