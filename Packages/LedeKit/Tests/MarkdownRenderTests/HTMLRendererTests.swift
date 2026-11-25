@@ -94,3 +94,52 @@ import Testing
         #expect(!renderer.render("Plain text.").contains("footnotes"))
     }
 }
+
+@Suite struct MathTests {
+    let renderer = HTMLRenderer()
+
+    @Test func rendersInlineMathUntouchedByMarkdown() {
+        let html = renderer.render("Energy $E = mc^2$ and $a_1 * b_1$ here.")
+        #expect(html.contains("<span class=\"math\" data-tex=\"E = mc^2\"></span>"))
+        #expect(html.contains("data-tex=\"a_1 * b_1\""))
+        #expect(!html.contains("<em>"))
+    }
+
+    @Test func leavesPricesAndEscapesAsText() {
+        let html = renderer.render("It costs $5 and $10, or \\$3.")
+        #expect(!html.contains("class=\"math"))
+        #expect(html.contains("$5 and $10"))
+    }
+
+    @Test func rendersDisplayBlocksAndKeepsLines() {
+        let html = renderer.render("""
+        Intro.
+
+        $$
+        \\sum_{i=1}^n i = \\frac{n(n+1)}{2}
+        $$
+
+        # After
+        """)
+        #expect(html.contains("<span class=\"math display\" data-tex=\"\\sum_{i=1}^n i = \\frac{n(n+1)}{2}\"></span>"))
+        #expect(html.contains("<h1 data-line=\"7\""))
+    }
+
+    @Test func ignoresDollarsInCode() {
+        let html = renderer.render("""
+        Use `$HOME` here.
+
+        ```sh
+        echo $PATH $x$
+        ```
+        """)
+        #expect(!html.contains("class=\"math"))
+        #expect(html.contains("<code>$HOME</code>"))
+    }
+
+    @Test func leavesUnclosedDisplayBlockAsWritten() {
+        let html = renderer.render("$$\nx + y\n\nMore.")
+        #expect(!html.contains("class=\"math"))
+        #expect(html.contains("More."))
+    }
+}
