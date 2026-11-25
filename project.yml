@@ -1,0 +1,80 @@
+# Source of truth for the Xcode project. Run `xcodegen generate` after editing.
+name: Lede
+options:
+  bundleIdPrefix: com.miteshsmehta
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  LedeKit:
+    path: Packages/LedeKit
+targets:
+  Lede:
+    type: application
+    platform: macOS
+    sources:
+      - App/Sources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Lede
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: ""
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Markdown Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [net.daringfireball.markdown]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown Document
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [md, markdown, mdown, mkd]
+              public.mime-type: [text/markdown]
+    entitlements:
+      path: App/Lede.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true
+        # Remember folders the user allowed (images next to a document).
+        com.apple.security.files.bookmarks.app-scope: true
+        # WKWebView's helper processes need this inside the sandbox; the preview itself loads nothing remote.
+        com.apple.security.network.client: true
+    dependencies:
+      - package: LedeKit
+        product: MarkdownCore
+      - package: LedeKit
+        product: MarkdownRender
+      - package: LedeKit
+        product: Theming
+      - package: LedeKit
+        product: EditorKit
+      - package: LedeKit
+        product: PreviewKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.miteshsmehta.lede
+        CODE_SIGN_STYLE: Automatic
+  LedeUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/UITests
+    dependencies:
+      - target: Lede
+schemes:
+  Lede:
+    build:
+      targets:
+        Lede: all
+    test:
+      targets:
+        - LedeUITests

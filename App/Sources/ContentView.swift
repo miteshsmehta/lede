@@ -1,0 +1,180 @@
+import EditorKit
+import MarkdownCore
+import MarkdownRender
+import PreviewKit
+import SwiftUI
+import Theming
+import os
+
+private let reloadLog = Logger(subsystem: "com.miteshsmehta.lede", category: "reload")
+
+enum ViewMode: String, CaseIterable, Identifiable {
+    case editor, split, preview
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .editor: "Editor"
+        case .split: "Split"
+        case .preview: "Preview"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .editor: "square.and.pencil"
+        case .split: "rectangle.split.2x1"
+        case .preview: "doc.richtext"
+        }
+    }
+}
+
+struct ContentView: View {
+    @Binding var document: MarkdownDocument
+    var fileURL: URL?
+    @SceneStorage("viewMode") private var mode: ViewMode = .split
+    @State private var renderedHTML = ""
+    @AppStorage(SettingsKey.themeID) private var themeID = Theme.paper.id
+    @AppStorage(SettingsKey.fullWidth) private var fullWidth = false
+    @AppStorage(SettingsKey.textScale) private var textScale = 1.0
+    @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
+    @AppStorage(SettingsKey.headingFont) private var headingFont = ""
+    @State private var imageFolder: URL?
+    @State private var needsImageAccess = false
+    @State private var watcher: FileWatcher?
+    /// The file's contents as last seen on disk; when the editor still matches it, there are no local edits.
+    @State private var diskText: String?
+
+    private var documentFolder: URL? {
+        fileURL?.deletingLastPathComponent()
+    }
+
+    private var theme: Theme {
+        Theme.builtIn.first { $0.id == themeID } ?? .paper
+    }
+
+    var body: some View {
+        HSplitView {
+            if mode != .preview {
+                MarkdownTextEditor(text: $document.text, style: EditorStyle(theme: theme, size: CGFloat(Zoom.editorBaseSize * textScale)))
+                    .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if mode != .editor {
+                MarkdownPreview(
+                    html: renderedHTML,
+                    themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
+                    fullWidth: fullWidth,
+                    documentDirectory: imageFolder,
+                    scale: textScale
+                )
+                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if needsImageAccess {
+                        imageAccessBanner
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 640, minHeight: 420)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: $mode) {
+                    ForEach(ViewMode.allCases) { mode in
+                        Label(mode.label, systemImage: mode.symbol).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .help("Switch between editor, split and preview")
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Toggle(isOn: $fullWidth) {
+                    Label("Full Width", systemImage: "arrow.left.and.right")
+                }
+                .help("Use the full window width for the preview")
+
+                Menu {
+                    Picker("Theme", selection: $themeID) {
+                        ForEach(Theme.builtIn) { theme in
+                            Text(theme.name).tag(theme.id)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Theme", systemImage: "textformat")
+                }
+                .help("Choose a theme")
+            }
+        }
+        .task(id: document.text) {
+            // Debounce re-rendering while typing.
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            renderedHTML = HTMLRenderer().render(document.text)
+            updateImageAccess()
+        }
+        .onAppear { startWatching() }
+        .onChange(of: fileURL) {
+            imageFolder = nil
+            updateImageAccess()
+            startWatching()
+        }
+    }
+
+    private var imageAccessBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "photo.on.rectangle")
+                .foregroundStyle(.secondary)
+            Text("This document shows images from its folder.")
+                .font(.callout)
+            Spacer()
+            Button("Allow Access…") {
+                guard let folder = documentFolder else { return }
+                imageFolder = FolderAccess.shared.requestAccess(to: folder)
+                needsImageAccess = imageFolder == nil
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private func startWatching() {
+        guard let fileURL else {
+            watcher = nil
+            return
+        }
+        diskText = document.text
+        watcher = FileWatcher(url: fileURL) { reloadFromDisk() }
+    }
+
+    /// Picks up changes made by other apps. Local edits always win: if the document has changes
+    /// that aren't on disk yet, the external change is ignored rather than overwriting them.
+    private func reloadFromDisk() {
+        guard let fileURL,
+              let data = try? Data(contentsOf: fileURL),
+              let text = String(data: data, encoding: .utf8) else {
+            reloadLog.error("Could not read \(fileURL?.lastPathComponent ?? "-", privacy: .public) after a change")
+            return
+        }
+        if text == document.text {
+            diskText = text
+        } else if document.text == diskText {
+            document.text = text
+            diskText = text
+            reloadLog.notice("Reloaded \(fileURL.lastPathComponent, privacy: .public) from disk")
+        } else {
+            reloadLog.notice("Kept local edits; ignored outside change to \(fileURL.lastPathComponent, privacy: .public)")
+        }
+    }
+
+    private func updateImageAccess() {
+        guard imageFolder == nil, let folder = documentFolder, LocalImages.present(in: document.text) else {
+            needsImageAccess = false
+            return
+        }
+        imageFolder = FolderAccess.shared.accessibleDirectory(for: folder)
+        needsImageAccess = imageFolder == nil
+    }
+}

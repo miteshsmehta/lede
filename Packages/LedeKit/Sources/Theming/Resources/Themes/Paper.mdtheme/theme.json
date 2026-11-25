@@ -1,0 +1,30 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "fonts": {
+    "heading": "\"Outfit\", -apple-system, sans-serif",
+    "body": "\"Alegreya\", ui-serif, Georgia, serif",
+    "mono": "\"JetBrains Mono\", ui-monospace, \"SF Mono\", Menlo, monospace",
+    "bodySize": 19,
+    "lineHeight": 1.6,
+    "measure": "34em"
+  },
+  "light": {
+    "background": "#FDFDFC",
+    "text": "#4F5466",
+    "heading": "#14152B",
+    "muted": "#6B7085",
+    "accent": "#5B3FD9",
+    "codeBackground": "#F3F3F6",
+    "border": "#E4E4EA"
+  },
+  "dark": {
+    "background": "#14161F",
+    "text": "#C3C7D4",
+    "heading": "#F3F4F8",
+    "muted": "#7D8296",
+    "accent": "#9B8CFF",
+    "codeBackground": "#1C1F2B",
+    "border": "#2A2E3D"
+  }
+}

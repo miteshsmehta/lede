@@ -1,0 +1,227 @@
+/* Lede base stylesheet. Colors and fonts come from theme variables (see Theme.css()). */
+
+/* Bundled, openly licensed fonts (SIL OFL), served by AssetSchemeHandler. Loaded only when a theme uses them. */
+@font-face { font-family: "Outfit"; src: url("lede-asset://fonts/Outfit.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Alegreya"; src: url("lede-asset://fonts/Alegreya.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Alegreya"; src: url("lede-asset://fonts/Alegreya-Italic.ttf") format("truetype"); font-weight: 100 900; font-style: italic; font-display: block; }
+@font-face { font-family: "Manrope"; src: url("lede-asset://fonts/Manrope.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Literata"; src: url("lede-asset://fonts/Literata.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Literata"; src: url("lede-asset://fonts/Literata-Italic.ttf") format("truetype"); font-weight: 100 900; font-style: italic; font-display: block; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("lede-asset://fonts/PlusJakartaSans.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Source Serif 4"; src: url("lede-asset://fonts/SourceSerif4.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "Source Serif 4"; src: url("lede-asset://fonts/SourceSerif4-Italic.ttf") format("truetype"); font-weight: 100 900; font-style: italic; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("lede-asset://fonts/JetBrainsMono.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: block; }
+
+:root { color-scheme: light dark; }
+
+html, body { background: var(--bg); }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: calc(var(--body-size) * var(--scale));
+  line-height: var(--line-height);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  hanging-punctuation: first;
+}
+
+#content {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 64px 40px 120px;
+}
+
+/* Full width: use the whole window (wide screens, big tables and diagrams). */
+body.full-width #content {
+  max-width: none;
+  padding-left: 56px;
+  padding-right: 56px;
+}
+
+/* Headings: geometric sans, dark, tight */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  color: var(--heading);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 1.6em 0 0.5em;
+}
+h1 { font-size: 2.3em; letter-spacing: -0.025em; margin-top: 0; }
+h2 { font-size: 1.55em; margin-top: 2em; }
+h3 { font-size: 1.22em; }
+h4 { font-size: 1em; }
+h5, h6 {
+  font-size: 0.72em;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+/* Wavy divider under the title */
+h1::after {
+  content: "";
+  display: block;
+  height: 8px;
+  margin-top: 0.55em;
+  background: var(--accent);
+  opacity: 0.45;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cpath d='M0 4 Q6 0 12 4 T24 4' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x;
+}
+
+p, ul, ol, blockquote, pre, table, figure { margin: 0 0 1.15em; }
+ul, ol { padding-left: 1.4em; }
+li { margin: 0.25em 0; }
+/* Tight lists come through as <li><p>; keep them compact. */
+li > p { margin: 0; }
+li > p + p { margin-top: 0.6em; }
+li::marker { color: var(--accent); }
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+a:hover { border-bottom-color: var(--accent); }
+
+strong { color: var(--heading); font-weight: 650; }
+
+code {
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 450;
+  font-size: 0.84em;
+  color: var(--code-inline);
+  background: var(--code-bg);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  padding: 0.1em 0.36em;
+  border-radius: 4px;
+  font-variant-ligatures: none;
+}
+pre code { color: var(--heading); border: 0; font-weight: 400; }
+pre {
+  background: var(--code-bg);
+  padding: 18px 22px;
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+pre code { background: none; padding: 0; font-size: 0.84em; }
+:root { --code-inline: #A8366A; --scale: 1; }
+@media (prefers-color-scheme: dark) { :root { --code-inline: #F49AC1; } }
+
+/* Blockquote: a quiet tinted block, suited to notes and callouts in technical docs */
+blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.85em 1.15em;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, var(--bg));
+  border-radius: 0 6px 6px 0;
+}
+blockquote > :first-child { margin-top: 0; }
+blockquote > :last-child { margin-bottom: 0; }
+blockquote blockquote { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+hr { border: 0; height: 1px; background: var(--border); margin: 2.6em 0; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+th {
+  font-family: var(--font-heading);
+  font-size: 0.72em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+
+img { max-width: 100%; border-radius: 6px; }
+/* Task lists (li.task is set by the page script): checkbox inline with its text, no bullet. */
+li.task { list-style: none; margin-left: -1.4em; }
+li.task > p { display: inline; margin: 0; }
+li.task > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  /* Form controls default to an 11px font in WebKit; inherit so em units follow the body text. */
+  font-size: inherit;
+  /* About the cap height plus a little, centered on the capitals, so it reads as a peer of the text. */
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.55em 0 0;
+  vertical-align: -0.08em;
+  border: 2px solid var(--accent);
+  border-radius: 0.25em;
+  background: transparent;
+  opacity: 1;
+}
+li.task > input[type="checkbox"]:checked {
+  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3L12.5 5' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 90% no-repeat;
+}
+li.task:has(> input:checked) > p { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* Mermaid diagrams */
+figure.diagram {
+  margin: 1.6em 0;
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+figure.diagram svg { max-width: 100%; height: auto; }
+/* Mermaid labels are HTML <p> inside foreignObject: keep prose spacing out of them. */
+figure.diagram svg p { margin: 0; }
+/* Opaque label backgrounds so connector lines don't strike through edge labels. */
+figure.diagram .edgeLabel rect { opacity: 1 !important; }
+figure.diagram.error {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  color: var(--muted);
+  background: var(--code-bg);
+  padding: 14px 18px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+
+/* Code highlighting (highlight.js classes), tuned per appearance */
+:root {
+  --syntax-keyword: var(--accent);
+  --syntax-string: #2F7D5B;
+  --syntax-number: #B3541E;
+  --syntax-type: #1F6FB2;
+  --syntax-comment: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --syntax-string: #7FD1A8;
+    --syntax-number: #F0A36B;
+    --syntax-type: #7DB8F0;
+  }
+}
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-meta .hljs-keyword, .hljs-doctag { color: var(--syntax-keyword); }
+.hljs-string, .hljs-regexp, .hljs-symbol, .hljs-template-variable, .hljs-addition { color: var(--syntax-string); }
+.hljs-number, .hljs-literal, .hljs-variable.constant_, .hljs-bullet { color: var(--syntax-number); }
+.hljs-type, .hljs-title.class_, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-name { color: var(--syntax-type); }
+.hljs-title, .hljs-title.function_, .hljs-section { color: var(--heading); font-weight: 600; }
+/* Upright: only a roman JetBrains Mono is bundled, so italic here would be a synthesized slant. */
+.hljs-comment, .hljs-quote, .hljs-meta { color: var(--syntax-comment); font-style: normal; }
+.hljs-deletion { color: var(--syntax-number); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+
+/* Footnotes */
+sup.footnote-ref { font-size: 0.7em; line-height: 0; }
+sup.footnote-ref a { border-bottom: 0; font-family: var(--font-heading); font-weight: 600; padding: 0 0.1em; }
+section.footnotes { margin-top: 3em; font-size: 0.86em; color: var(--muted); }
+section.footnotes hr { width: 4em; margin: 0 0 1.2em; }
+section.footnotes li { margin: 0.4em 0; }
+a.footnote-back { border-bottom: 0; font-family: var(--font-heading); }
