@@ -318,7 +318,7 @@ enum PreviewTemplate {
           viewport.content = 'width=device-width, initial-scale=1';
           head.prepend(viewport);
           const families = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, ''));
-          return { html: '<!doctype html>\n' + root.outerHTML, families: [...new Set(families)] };
+          return { html: '<!doctype html>\\n' + root.outerHTML, families: [...new Set(families)] };
         },
         setTheme(css) {
           document.getElementById('theme').textContent = css;
