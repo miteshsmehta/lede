@@ -209,6 +209,30 @@ enum PreviewTemplate {
         });
       }
 
+      // Wide layout: tables and code blocks that don't fit the text measure break out to the wider
+      // column (diagrams always may; they keep their natural size and stay centred).
+      function markBreakouts() {
+        const wide = document.body.classList.contains('wide');
+        content.querySelectorAll(':scope > table, :scope > pre').forEach((el) => {
+          el.classList.remove('breakout');
+          if (!wide) return;
+          if (el.tagName === 'TABLE') {
+            el.style.width = 'max-content';
+            const natural = el.offsetWidth;
+            el.style.width = '';
+            if (natural > content.clientWidth - 80) el.classList.add('breakout');
+          } else if (el.scrollWidth > el.clientWidth + 1) {
+            el.classList.add('breakout');
+          }
+        });
+      }
+      let resizeQueued = false;
+      window.addEventListener('resize', () => {
+        if (resizeQueued) return;
+        resizeQueued = true;
+        requestAnimationFrame(() => { resizeQueued = false; markBreakouts(); });
+      });
+
       async function renderDiagrams() {
         const figures = content.querySelectorAll('figure.diagram');
         if (!figures.length) return;
@@ -275,6 +299,7 @@ enum PreviewTemplate {
           highlightCode(content);
           collectDiagrams(content);
           renderMath(content);
+          markBreakouts();
           blocks = Array.from(content.querySelectorAll(':scope > [data-line]'));
           renderDiagrams();
         },
@@ -283,7 +308,11 @@ enum PreviewTemplate {
           generation += 1;
           renderDiagrams();
         },
-        setFullWidth(on) { document.body.classList.toggle('full-width', on); },
+        setLayout(name) {
+          document.body.classList.toggle('full-width', name === 'full');
+          document.body.classList.toggle('wide', name === 'wide');
+          markBreakouts();
+        },
         scrollToLine(line, animated) {
           // Ignore the scroll events this causes so they aren't reported back to the editor.
           ignoreScrollUntil = performance.now() + (animated ? 800 : 150);

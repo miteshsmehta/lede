@@ -3,12 +3,32 @@ import MarkdownCore
 import SwiftUI
 import WebKit
 
+/// Preview width modes.
+public enum PreviewLayout: String, CaseIterable, Identifiable, Sendable {
+    /// Text at a comfortable line length; everything stays inside it.
+    case readable
+    /// Text at a comfortable line length; diagrams, and tables or code too wide for it, break out wider.
+    case wide
+    /// Everything uses the whole window.
+    case full
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .readable: "Readable Width"
+        case .wide: "Wide Diagrams and Tables"
+        case .full: "Full Width"
+        }
+    }
+}
+
 /// Rendered Markdown preview. Loads one page, then swaps content, theme and layout in place via JavaScript.
 public struct MarkdownPreview: NSViewRepresentable {
     public var html: String
     public var themeCSS: String
-    /// When true the text uses the full window width instead of a readable line length.
-    public var fullWidth: Bool
+    /// How wide text and wide content (diagrams, tables, code) run.
+    public var layout: PreviewLayout
     /// Folder that relative image paths resolve against (must already be accessible).
     public var documentDirectory: URL?
     /// Text zoom, 1 = 100%.
@@ -19,14 +39,14 @@ public struct MarkdownPreview: NSViewRepresentable {
     public init(
         html: String,
         themeCSS: String,
-        fullWidth: Bool = false,
+        layout: PreviewLayout = .readable,
         documentDirectory: URL? = nil,
         scale: Double = 1,
         sync: ScrollSync? = nil
     ) {
         self.html = html
         self.themeCSS = themeCSS
-        self.fullWidth = fullWidth
+        self.layout = layout
         self.documentDirectory = documentDirectory
         self.scale = scale
         self.sync = sync
@@ -53,13 +73,13 @@ public struct MarkdownPreview: NSViewRepresentable {
     public func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.attach(sync: sync, to: webView)
         context.coordinator.setDocumentDirectory(documentDirectory, in: webView)
-        context.coordinator.show(State(html: html, css: themeCSS, fullWidth: fullWidth, scale: scale), in: webView)
+        context.coordinator.show(State(html: html, css: themeCSS, layout: layout, scale: scale), in: webView)
     }
 
     struct State: Equatable {
         var html: String
         var css: String
-        var fullWidth: Bool
+        var layout: PreviewLayout
         var scale: Double
     }
 
@@ -102,8 +122,8 @@ public struct MarkdownPreview: NSViewRepresentable {
             if shown?.css != state.css {
                 webView.evaluateJavaScript("lede.setTheme(\(Self.jsString(state.css)))")
             }
-            if shown?.fullWidth != state.fullWidth {
-                webView.evaluateJavaScript("lede.setFullWidth(\(state.fullWidth))")
+            if shown?.layout != state.layout {
+                webView.evaluateJavaScript("lede.setLayout('\(state.layout.rawValue)')")
             }
             if shown?.scale != state.scale {
                 webView.evaluateJavaScript("lede.setScale(\(state.scale))")

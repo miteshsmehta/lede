@@ -5,6 +5,7 @@ import SwiftUI
 struct LedeApp: App {
     init() {
         BundledFonts.register()
+        PreviewLayout.migrateLegacySetting()
     }
 
     var body: some Scene {

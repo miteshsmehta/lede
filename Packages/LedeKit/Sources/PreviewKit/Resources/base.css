@@ -41,6 +41,16 @@ body.full-width #content {
   padding-right: 56px;
 }
 
+/* Wide: text keeps its measure; diagrams and oversized tables/code use a wider centred column. */
+body.wide #content { --wide: min(calc(100vw - 112px), 84em); }
+body.wide #content > figure.diagram,
+body.wide #content > table.breakout,
+body.wide #content > pre.breakout {
+  width: var(--wide);
+  max-width: none;
+  margin-left: calc((100% - var(--wide)) / 2);
+}
+
 /* Headings: geometric sans, dark, tight */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
