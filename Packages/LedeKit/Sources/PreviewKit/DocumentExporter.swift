@@ -1,7 +1,11 @@
 import AppKit
+import PDFKit
 import WebKit
 
-/// Renders a document offscreen, always in light appearance, for export and printing.
+/// Renders a document offscreen for export and printing.
+///
+/// PDF and HTML match what the reader sees: the theme, fonts and light or dark appearance. Printing on
+/// paper always uses the light palette on white.
 ///
 /// Uses the same page, theme and scripts as the preview, waits for math, diagrams and fonts, then
 /// produces a standalone HTML file, a paginated PDF, or a print job.
@@ -22,6 +26,7 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
     private let html: String
     private let themeCSS: String
     private let title: String
+    private let dark: Bool
     private let assets = AssetSchemeHandler()
     private var window: NSWindow?
     private var webView: WKWebView?
@@ -33,10 +38,12 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
     ///   - themeCSS: Theme variables, as given to the preview.
     ///   - documentDirectory: Accessible folder for relative images, if any.
     ///   - title: Document title for the HTML `<title>` and print job.
-    public init(html: String, themeCSS: String, documentDirectory: URL?, title: String) {
+    ///   - dark: Export PDF and HTML in the theme's dark palette, as the app currently shows it.
+    public init(html: String, themeCSS: String, documentDirectory: URL?, title: String, dark: Bool = false) {
         self.html = html
         self.themeCSS = themeCSS
         self.title = title
+        self.dark = dark
         assets.documentDirectory = documentDirectory
     }
 
@@ -54,40 +61,50 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
             throw ExportError.renderFailed
         }
         let families = Set((page["families"] as? [String]) ?? [])
-        return StandalonePage.finish(html, keepingFamilies: families, resolve: assets.fileURL(for:))
+        return StandalonePage.finish(html, keepingFamilies: families, dark: dark, resolve: assets.fileURL(for:))
     }
 
-    /// A paginated PDF at `url`, using the default paper size.
+    /// A paginated PDF at `url`, using the default paper size, with the page colour running to the edges.
     public func writePDF(to url: URL) async throws {
+        let webView = try await prepare(appearance: dark ? .darkAqua : .aqua, paper: false)
+        let background = try await pageBackground(of: webView)
+        let draft = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension("pdf")
+        defer { try? FileManager.default.removeItem(at: draft) }
         let info = Self.printInfo()
         info.jobDisposition = .save
-        info.dictionary().setObject(url, forKey: NSPrintInfo.AttributeKey.jobSavingURL.rawValue as NSString)
+        info.dictionary().setObject(draft, forKey: NSPrintInfo.AttributeKey.jobSavingURL.rawValue as NSString)
         guard try await runPrint(info: info, showPanels: false, sheetWindow: nil) else {
             throw ExportError.printFailed
         }
+        // WebKit paints the page colour only inside the print margins; fill whole pages beneath it.
+        try Self.fillPages(of: draft, with: background, writingTo: url)
     }
 
-    /// Shows the print panel as a sheet on `window` and prints.
+    /// Shows the print panel as a sheet on `window` and prints, light on white.
     public func print(from window: NSWindow?) async throws {
+        _ = try await prepare(appearance: .aqua, paper: true)
         _ = try await runPrint(info: Self.printInfo(), showPanels: true, sheetWindow: window)
     }
 
     // MARK: Rendering
 
-    private func prepare() async throws -> WKWebView {
+    private func prepare(appearance: NSAppearance.Name? = nil, paper: Bool = false) async throws -> WKWebView {
         if let webView { return webView }
+        let appearanceName = appearance ?? (dark ? .darkAqua : .aqua)
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(assets, forURLScheme: AssetSchemeHandler.scheme)
         let frame = NSRect(x: 0, y: 0, width: 820, height: 1100)
         let webView = WKWebView(frame: frame, configuration: configuration)
-        webView.appearance = NSAppearance(named: .aqua)
+        webView.appearance = NSAppearance(named: appearanceName)
         webView.navigationDelegate = self
 
         // Printing a WKWebView needs it to be in a window; keep that window off screen.
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .aqua)
+        window.appearance = NSAppearance(named: appearanceName)
         window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
         window.contentView = webView
         window.orderBack(nil)
@@ -99,8 +116,8 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
             webView.loadHTMLString(PreviewTemplate.page(themeCSS: themeCSS), baseURL: nil)
         }
         _ = try await webView.callAsyncJavaScript(
-            "lede.setLayout('readable'); lede.setContent(html); await lede.settle();",
-            arguments: ["html": html],
+            "document.body.classList.toggle('paper', paper); lede.setLayout('readable'); lede.setContent(html); await lede.settle();",
+            arguments: ["html": html, "paper": paper],
             contentWorld: .page
         )
         return webView
@@ -125,6 +142,46 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
     }
 
     // MARK: Printing
+
+    private func pageBackground(of webView: WKWebView) async throws -> NSColor {
+        let value = try await webView.callAsyncJavaScript(
+            "return getComputedStyle(document.body).backgroundColor",
+            contentWorld: .page
+        ) as? String
+        return value.flatMap(Self.color(css:)) ?? .white
+    }
+
+    /// Parses `rgb(r, g, b)` / `rgba(r, g, b, a)` as returned by getComputedStyle.
+    nonisolated static func color(css: String) -> NSColor? {
+        let numbers = css.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
+        guard numbers.count >= 3 else { return nil }
+        return NSColor(srgbRed: numbers[0] / 255, green: numbers[1] / 255, blue: numbers[2] / 255, alpha: 1)
+    }
+
+    nonisolated static func fillPages(of source: URL, with color: NSColor, writingTo destination: URL) throws {
+        guard let document = PDFDocument(url: source), document.pageCount > 0 else { throw ExportError.printFailed }
+        let output = NSMutableData()
+        guard let consumer = CGDataConsumer(data: output as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: nil, nil) else { throw ExportError.printFailed }
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index) else { continue }
+            var box = page.bounds(for: .mediaBox)
+            let info = [kCGPDFContextMediaBox as String: Data(bytes: &box, count: MemoryLayout<CGRect>.size)] as CFDictionary
+            context.beginPDFPage(info)
+            context.setFillColor(color.cgColor)
+            context.fill(box)
+            page.draw(with: .mediaBox, to: context)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        if let docTitle = document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, !docTitle.isEmpty {
+            // Keep the title metadata from the print job.
+            let finished = PDFDocument(data: output as Data)
+            finished?.documentAttributes = [PDFDocumentAttribute.titleAttribute: docTitle]
+            if let finished, finished.write(to: destination) { return }
+        }
+        try (output as Data).write(to: destination, options: .atomic)
+    }
 
     private static func printInfo() -> NSPrintInfo {
         let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
@@ -175,10 +232,15 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
 
 /// Post-processing for exported pages, kept free of WebKit so it can be tested.
 enum StandalonePage {
-    /// Embeds used fonts and local images as data URIs, drops unused `@font-face` rules and dark-mode
-    /// blocks (the export is light, matching its pre-rendered diagrams).
-    static func finish(_ html: String, keepingFamilies families: Set<String>, resolve: (URL) -> URL?) -> String {
-        var page = removeDarkMode(from: html)
+    /// Embeds used fonts and local images as data URIs and drops unused `@font-face` rules. The page is
+    /// pinned to the appearance it was rendered in, so text always matches its pre-rendered diagrams.
+    static func finish(
+        _ html: String,
+        keepingFamilies families: Set<String>,
+        dark: Bool = false,
+        resolve: (URL) -> URL?
+    ) -> String {
+        var page = dark ? forceDarkMode(in: html) : removeDarkMode(from: html)
         page = rewriteFontFaces(in: page, keeping: families, resolve: resolve)
         page = embedImages(in: page, resolve: resolve)
         return page
@@ -203,6 +265,11 @@ enum StandalonePage {
             rest = index < rest.endIndex ? rest[rest.index(after: index)...] : ""
         }
         return result + rest
+    }
+
+    /// Makes dark-mode rules unconditional, so a dark export stays dark in any reader's browser.
+    static func forceDarkMode(in css: String) -> String {
+        css.replacingOccurrences(of: "@media (prefers-color-scheme: dark)", with: "@media all")
     }
 
     static func rewriteFontFaces(in html: String, keeping families: Set<String>, resolve: (URL) -> URL?) -> String {
