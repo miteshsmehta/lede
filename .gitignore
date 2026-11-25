@@ -5,6 +5,8 @@
 *.xcodeproj/
 App/Info.plist
 App/Lede.entitlements
+QuickLook/Info.plist
+QuickLook/LedeQuickLook.entitlements
 
 # Xcode
 xcuserdata/

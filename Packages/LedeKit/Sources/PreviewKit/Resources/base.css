@@ -254,3 +254,6 @@ a.footnote-back { border-bottom: 0; font-family: var(--font-heading); }
   pre, figure, table, blockquote, .math.display, img { break-inside: avoid; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* Quick Look can't read a document's folder: hide images it couldn't load rather than show broken icons. */
+body.static img.missing { display: none; }

@@ -5,6 +5,7 @@ Minimalist, typography-first Markdown viewer/editor for macOS. See PLAN.md for d
 ## Layout
 - `project.yml`: XcodeGen spec, the source of truth for the Xcode project. `Lede.xcodeproj`, `App/Info.plist` and `App/Lede.entitlements` are generated and git-ignored.
 - `App/Sources`: SwiftUI app target (document model, windows, toolbar).
+- `QuickLook/Sources`: Quick Look preview extension (embedded in the app), built on PreviewKit's `StaticPreview`.
 - `Packages/LedeKit`: all logic, as testable modules: MarkdownCore, MarkdownRender, Theming, EditorKit, PreviewKit.
 - Themes: `Packages/LedeKit/Sources/Theming/Resources/Themes/*.mdtheme/theme.json`; preview CSS in `PreviewKit/Resources/base.css` uses only theme variables.
 
