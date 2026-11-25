@@ -40,7 +40,7 @@ struct ContentView: View {
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
-    @SceneStorage("showOutline") private var showOutline = true
+    @AppStorage(SettingsKey.showOutline) private var showOutline = true
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
     @State private var stats = TextStats("")
@@ -60,19 +60,22 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: outlineVisibility) {
-            OutlineSidebar(
-                items: outline,
-                sync: sync,
-                accent: Color(nsColor: EditorStyle(theme: theme).accent),
-                titleFamily: FontChoice.family(cssStack: headingFontCSS),
-                fallbackTitle: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
-                stats: stats,
-                lineCount: lineCount
-            )
-        } detail: {
+        HStack(spacing: 0) {
+            if showOutline {
+                OutlineSidebar(
+                    items: outline,
+                    sync: sync,
+                    style: outlineStyle,
+                    fallbackTitle: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
+                    stats: stats,
+                    lineCount: lineCount
+                )
+                .frame(width: 268)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
             panes
         }
+        .animation(.easeInOut(duration: 0.22), value: showOutline)
         .onAppear { sync.isEnabled = syncScrolling }
         .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
     }
@@ -82,11 +85,22 @@ struct ContentView: View {
         FontChoice.heading.first { $0.id == headingFont && !$0.css.isEmpty }?.css ?? theme.fonts.heading
     }
 
-    private var outlineVisibility: Binding<NavigationSplitViewVisibility> {
-        Binding(
-            get: { showOutline ? .all : .detailOnly },
-            set: { showOutline = $0 != .detailOnly }
+    private var outlineStyle: OutlineStyle {
+        let colors = EditorStyle(theme: theme)
+        return OutlineStyle(
+            background: Color(nsColor: colors.codeBackground).opacity(0.55),
+            rule: Color(nsColor: colors.heading).opacity(0.08),
+            heading: Color(nsColor: colors.heading),
+            text: Color(nsColor: colors.text),
+            muted: Color(nsColor: colors.muted),
+            accent: Color(nsColor: colors.accent),
+            headingFamily: FontChoice.family(cssStack: headingFontCSS),
+            bodyFamily: FontChoice.family(cssStack: bodyFontCSS)
         )
+    }
+
+    private var bodyFontCSS: String {
+        FontChoice.body.first { $0.id == bodyFont && !$0.css.isEmpty }?.css ?? theme.fonts.body
     }
 
     private var panes: some View {
@@ -114,6 +128,14 @@ struct ContentView: View {
         }
         .frame(minWidth: 640, minHeight: 420)
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    showOutline.toggle()
+                } label: {
+                    Label("Contents", systemImage: "list.bullet.indent")
+                }
+                .help(showOutline ? "Hide contents" : "Show contents")
+            }
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $mode) {
                     ForEach(ViewMode.allCases) { mode in

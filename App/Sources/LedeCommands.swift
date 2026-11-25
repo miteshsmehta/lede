@@ -8,6 +8,7 @@ enum SettingsKey {
     static let bodyFont = "bodyFont"
     static let headingFont = "headingFont"
     static let syncScrolling = "syncScrolling"
+    static let showOutline = "showOutline"
 }
 
 /// Menu bar commands: View > Full Width (⌃⌘W), zoom (⌘= ⌘- ⌘0) and a Theme menu.
@@ -16,12 +17,14 @@ struct LedeCommands: Commands {
     @AppStorage(SettingsKey.fullWidth) private var fullWidth = false
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
+    @AppStorage(SettingsKey.showOutline) private var showOutline = true
 
     var body: some Commands {
-        SidebarCommands()
         CommandGroup(after: .toolbar) {
             Toggle("Full Width Preview", isOn: $fullWidth)
                 .keyboardShortcut("w", modifiers: [.command, .control])
+            Toggle("Show Contents", isOn: $showOutline)
+                .keyboardShortcut("s", modifiers: [.command, .control])
             Toggle("Sync Scrolling", isOn: $syncScrolling)
             Divider()
             Button("Zoom In") { textScale = Zoom.clamp(textScale + Zoom.step) }

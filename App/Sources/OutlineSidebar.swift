@@ -1,37 +1,68 @@
 import MarkdownCore
 import SwiftUI
 
-/// The document's table of contents, styled like a quiet page margin: the title in the theme's heading
-/// face, a reading time, then the sections hung off a thin rail. The rail lights up in the accent next
-/// to the section you're reading; click a section to bring it to the top of the editor and preview.
+/// Colors and faces the outline borrows from the current theme, so it reads as part of the page
+/// rather than as system chrome.
+struct OutlineStyle {
+    var background: Color
+    var rule: Color
+    var heading: Color
+    var text: Color
+    var muted: Color
+    var accent: Color
+    /// Theme heading family (or the reader's override); nil falls back to the system font.
+    var headingFamily: String?
+    /// Theme body family, used for the italic reading-time line.
+    var bodyFamily: String?
+
+    func headingFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        headingFamily.map { Font.custom($0, size: size).weight(weight) } ?? .system(size: size, weight: weight)
+    }
+
+    func bodyItalic(_ size: CGFloat) -> Font {
+        (bodyFamily.map { Font.custom($0, size: size) } ?? .system(size: size)).italic()
+    }
+}
+
+/// The document's contents as an editorial margin: the title in the theme's heading face with an italic
+/// reading time, a short accent rule, numbered sections with their subsections, and a reading-progress
+/// line at the foot. The section you're reading is set in the accent; click one to jump to it.
 struct OutlineSidebar: View {
     let items: [OutlineItem]
     let sync: ScrollSync
-    var accent: Color
-    /// Font family for the title, from the theme (or the reader's override). Nil uses the system font.
-    var titleFamily: String?
+    var style: OutlineStyle
     var fallbackTitle: String
     var stats: TextStats
     var lineCount: Int
 
     @State private var hovered: Int?
 
+    private struct OutlineRow {
+        let index: Int
+        let item: OutlineItem
+        let depth: Int
+        /// 1-based number for top-level sections.
+        let number: Int?
+    }
+
     /// A lone first heading at the top level is the document's title, not a section.
-    private var outline: (title: String?, sections: [(index: Int, item: OutlineItem, depth: Int)]) {
-        var list = items
+    private var outline: (title: String?, sections: [OutlineRow]) {
+        var list = Array(items.enumerated())
         var title: String?
         let topLevel = items.map(\.level).min() ?? 1
-        if let first = list.first, first.level == topLevel, items.filter({ $0.level == topLevel }).count == 1 {
+        if let first = items.first, first.level == topLevel, items.filter({ $0.level == topLevel }).count == 1 {
             title = first.title
             list.removeFirst()
         }
         // Depth follows structure, not raw levels, so an H5 under an H2 sits one step in, not three.
         var stack: [Int] = []
-        let sections = list.enumerated().map { offset, item in
+        var number = 0
+        let sections = list.map { index, item in
             while let last = stack.last, last >= item.level { stack.removeLast() }
-            let depth = stack.count
+            let depth = min(stack.count, 2)
             stack.append(item.level)
-            return (index: offset + (title == nil ? 0 : 1), item: item, depth: min(depth, 3))
+            if depth == 0 { number += 1 }
+            return OutlineRow(index: index, item: item, depth: depth, number: depth == 0 ? number : nil)
         }
         return (title, sections)
     }
@@ -48,29 +79,32 @@ struct OutlineSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header(title: outline.title)
-                        .padding(.bottom, 22)
+                    Capsule()
+                        .fill(style.accent)
+                        .frame(width: 22, height: 2)
+                        .padding(.top, 18)
+                        .padding(.bottom, 26)
 
                     if outline.sections.isEmpty {
-                        Text("Headings you add will appear here.")
-                            .font(.callout)
-                            .foregroundStyle(.tertiary)
+                        Text("Headings you add appear here.")
+                            .font(style.bodyItalic(13))
+                            .foregroundStyle(style.muted)
                     } else {
                         Text("CONTENTS")
-                            .font(.system(size: 10, weight: .semibold))
-                            .tracking(1.6)
-                            .foregroundStyle(.tertiary)
-                            .padding(.bottom, 10)
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(outline.sections, id: \.index) { section in
-                                row(section.item, depth: section.depth, index: section.index, isCurrent: section.index == current)
-                                    .id(section.index)
-                            }
+                            .font(style.headingFont(9.5, .semibold))
+                            .tracking(2)
+                            .foregroundStyle(style.muted)
+                            .padding(.bottom, 12)
+                        ForEach(outline.sections, id: \.index) { section in
+                            row(section, isCurrent: section.index == current)
+                                .id(section.index)
                         }
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 24)
+                .padding(.leading, 26)
+                .padding(.trailing, 18)
+                .padding(.top, 30)
+                .padding(.bottom, 28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.never)
@@ -80,103 +114,118 @@ struct OutlineSidebar: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { progressFooter }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 380)
+        .background(style.background)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(style.rule).frame(width: 1)
+        }
     }
 
     // MARK: Parts
 
     private func header(title: String?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(title ?? fallbackTitle)
-                .font(titleFont)
-                .foregroundStyle(.primary)
-                .lineLimit(3)
+                .font(style.headingFont(21, .semibold))
+                .foregroundStyle(style.heading)
+                .lineSpacing(1)
+                .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
                 .onTapGesture { if title != nil, let line = items.first?.line { sync.jump(to: line) } }
             if stats.words > 0 {
-                Text("\(stats.words.formatted()) words · \(stats.readingMinutes) min read")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                Text("\(stats.readingMinutes) min read · \(stats.words.formatted()) words")
+                    .font(style.bodyItalic(13))
+                    .foregroundStyle(style.muted)
             }
         }
     }
 
-    private var titleFont: Font {
-        if let titleFamily { return .custom(titleFamily, size: 19).weight(.semibold) }
-        return .system(size: 18, weight: .semibold)
-    }
-
-    private func row(_ item: OutlineItem, depth: Int, index: Int, isCurrent: Bool) -> some View {
-        Button {
-            if let line = item.line { sync.jump(to: line) }
+    private func row(_ section: OutlineRow, isCurrent: Bool) -> some View {
+        let isHovered = hovered == section.index
+        return Button {
+            if let line = section.item.line { sync.jump(to: line) }
         } label: {
-            HStack(spacing: 0) {
-                // The rail: a hairline through every row, an accent segment beside the current one.
-                Rectangle()
-                    .fill(isCurrent ? accent : Color.primary.opacity(0.09))
-                    .frame(width: isCurrent ? 2 : 1)
-                    .frame(width: 2, alignment: .leading)
-                Text(item.title)
-                    .font(font(depth: depth, isCurrent: isCurrent))
-                    .foregroundStyle(color(depth: depth, isCurrent: isCurrent))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if let number = section.number {
+                    Text(String(format: "%02d", number))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(isCurrent ? style.accent : style.muted.opacity(0.8))
+                        .frame(width: 18, alignment: .leading)
+                } else {
+                    // Subsections align with their parent's title, one step in per level.
+                    Color.clear.frame(width: 18 + CGFloat(section.depth - 1) * 12, height: 1)
+                }
+                Text(section.item.title)
+                    .font(font(for: section, isCurrent: isCurrent))
+                    .foregroundStyle(color(for: section, isCurrent: isCurrent, isHovered: isHovered))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .padding(.leading, 14 + CGFloat(depth) * 13)
-                    .padding(.trailing, 8)
-                    .padding(.vertical, depth == 0 ? 6 : 4.5)
                 Spacer(minLength: 0)
             }
-            .background {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.primary.opacity(hovered == index && !isCurrent ? 0.05 : 0))
-                    .padding(.leading, 6)
+            .padding(.top, section.depth == 0 ? 9 : 4)
+            .padding(.bottom, section.depth == 0 ? 3 : 4)
+            .overlay(alignment: .leading) {
+                // A short accent mark in the margin beside the current section.
+                Capsule()
+                    .fill(style.accent)
+                    .frame(width: 2.5, height: 15)
+                    .offset(x: -14, y: section.depth == 0 ? 3 : 0)
+                    .opacity(isCurrent ? 1 : 0)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovered = $0 ? index : (hovered == index ? nil : hovered) }
-        .help(item.title)
+        .onHover { inside in
+            if inside { hovered = section.index } else if hovered == section.index { hovered = nil }
+        }
+        .help(section.item.title)
         .animation(.easeOut(duration: 0.18), value: isCurrent)
     }
 
-    private func font(depth: Int, isCurrent: Bool) -> Font {
-        switch depth {
-        case 0: .system(size: 13, weight: isCurrent ? .semibold : .medium)
-        case 1: .system(size: 12.5, weight: isCurrent ? .medium : .regular)
-        default: .system(size: 12, weight: isCurrent ? .medium : .regular)
+    private func font(for section: OutlineRow, isCurrent: Bool) -> Font {
+        switch section.depth {
+        case 0: style.headingFont(14, isCurrent ? .semibold : .medium)
+        case 1: style.headingFont(13, isCurrent ? .medium : .regular)
+        default: style.headingFont(12.5, isCurrent ? .medium : .regular)
         }
     }
 
-    private func color(depth: Int, isCurrent: Bool) -> AnyShapeStyle {
-        if isCurrent { return AnyShapeStyle(accent) }
-        return depth == 0 ? AnyShapeStyle(.primary) : depth == 1 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary)
+    private func color(for section: OutlineRow, isCurrent: Bool, isHovered: Bool) -> Color {
+        if isCurrent { return style.accent }
+        if isHovered { return style.heading }
+        switch section.depth {
+        case 0: return style.heading
+        case 1: return style.text
+        default: return style.muted
+        }
     }
 
     /// Reading progress through the document, from the line at the top of the view.
     private var progressFooter: some View {
         let fraction = lineCount > 1 ? min(1, max(0, Double(sync.currentLine - 1) / Double(lineCount - 1))) : 0
         let left = max(0, Int((Double(stats.readingMinutes) * (1 - fraction)).rounded()))
-        return VStack(alignment: .leading, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 8) {
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
-                    Capsule().fill(accent.opacity(0.85))
-                        .frame(width: max(3, geometry.size.width * fraction))
+                    Rectangle().fill(style.rule)
+                    Rectangle().fill(style.accent)
+                        .frame(width: max(2, geometry.size.width * fraction))
                 }
             }
-            .frame(height: 3)
+            .frame(height: 2)
             HStack {
-                Text("\(Int((fraction * 100).rounded()))%")
+                Text("\(Int((fraction * 100).rounded()))% read")
                 Spacer()
-                Text(left > 0 ? "\(left) min left" : "Done")
+                Text(left > 0 ? "\(left) min left" : "Finished")
             }
-            .font(.system(size: 10.5))
-            .foregroundStyle(.tertiary)
+            .font(style.bodyItalic(12))
+            .foregroundStyle(style.muted)
             .monospacedDigit()
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.leading, 26)
+        .padding(.trailing, 18)
+        .padding(.vertical, 16)
+        .background(style.background)
         .opacity(stats.words > 0 ? 1 : 0)
         .animation(.easeOut(duration: 0.2), value: fraction)
     }
