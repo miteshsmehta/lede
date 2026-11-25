@@ -14,6 +14,7 @@ enum SettingsKey {
     static let bodyFont = "bodyFont"
     static let headingFont = "headingFont"
     static let syncScrolling = "syncScrolling"
+    static let showOutline = "showOutline"
 }
 
 /// Menu bar commands: View > preview width (⌃⌘1–3), zoom (⌘= ⌘- ⌘0) and a Theme menu.
@@ -22,14 +23,16 @@ struct LedeCommands: Commands {
     @AppStorage(SettingsKey.previewLayout) private var layout: PreviewLayout = .readable
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
+    @AppStorage(SettingsKey.showOutline) private var showOutline = true
 
     var body: some Commands {
-        SidebarCommands()
         CommandGroup(after: .toolbar) {
             ForEach(Array(PreviewLayout.allCases.enumerated()), id: \.element) { index, option in
                 Toggle(option.title, isOn: Binding(get: { layout == option }, set: { if $0 { layout = option } }))
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control])
             }
+            Toggle("Show Contents", isOn: $showOutline)
+                .keyboardShortcut("s", modifiers: [.command, .control])
             Toggle("Sync Scrolling", isOn: $syncScrolling)
             Divider()
             Button("Zoom In") { textScale = Zoom.clamp(textScale + Zoom.step) }
