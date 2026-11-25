@@ -25,15 +25,14 @@ struct OutlineStyle {
 }
 
 /// The document's contents as an editorial margin: the title in the theme's heading face with an italic
-/// reading time, a short accent rule, numbered sections with their subsections, and a reading-progress
-/// line at the foot. The section you're reading is set in the accent; click one to jump to it.
+/// reading time, a short accent rule, and numbered sections with their subsections.
+/// The section you're reading is set in the accent; click one to jump to it.
 struct OutlineSidebar: View {
     let items: [OutlineItem]
     let sync: ScrollSync
     var style: OutlineStyle
     var fallbackTitle: String
     var stats: TextStats
-    var lineCount: Int
 
     @State private var hovered: Int?
 
@@ -113,7 +112,6 @@ struct OutlineSidebar: View {
                 withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(index, anchor: .center) }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { progressFooter }
         .background(style.background)
         .overlay(alignment: .trailing) {
             Rectangle().fill(style.rule).frame(width: 1)
@@ -198,35 +196,5 @@ struct OutlineSidebar: View {
         case 1: return style.text
         default: return style.muted
         }
-    }
-
-    /// Reading progress through the document, from the line at the top of the view.
-    private var progressFooter: some View {
-        let fraction = lineCount > 1 ? min(1, max(0, Double(sync.currentLine - 1) / Double(lineCount - 1))) : 0
-        let left = max(0, Int((Double(stats.readingMinutes) * (1 - fraction)).rounded()))
-        return VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(style.rule)
-                    Rectangle().fill(style.accent)
-                        .frame(width: max(2, geometry.size.width * fraction))
-                }
-            }
-            .frame(height: 2)
-            HStack {
-                Text("\(Int((fraction * 100).rounded()))% read")
-                Spacer()
-                Text(left > 0 ? "\(left) min left" : "Finished")
-            }
-            .font(style.bodyItalic(12))
-            .foregroundStyle(style.muted)
-            .monospacedDigit()
-        }
-        .padding(.leading, 26)
-        .padding(.trailing, 18)
-        .padding(.vertical, 16)
-        .background(style.background)
-        .opacity(stats.words > 0 ? 1 : 0)
-        .animation(.easeOut(duration: 0.2), value: fraction)
     }
 }

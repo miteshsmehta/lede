@@ -10,7 +10,8 @@ public final class ScrollSync {
     /// Whether scrolling one pane scrolls the other. Outline jumps always move both.
     @ObservationIgnored public var isEnabled = true
 
-    /// The source line at the top of whichever pane moved last; drives the outline's current heading.
+    /// The source line being read in whichever pane moved last (a little below the top edge, or the
+    /// end of the document once scrolled to the bottom); drives the outline's current section.
     public private(set) var currentLine = 1
 
     /// Scrolls the editor to a line. Set by the editor; `animated` is a hint.
@@ -20,13 +21,17 @@ public final class ScrollSync {
 
     public init() {}
 
-    public func editorDidScroll(to line: Double) {
-        updateCurrent(line)
+    /// - Parameters:
+    ///   - line: Source line at the pane's top edge; the other pane follows this.
+    ///   - reading: Source line where the eye is, about a third of the way down, if known.
+    ///   - atEnd: The pane is scrolled to the bottom, so the last section counts as current.
+    public func editorDidScroll(to line: Double, reading: Double? = nil, atEnd: Bool = false) {
+        updateCurrent(reading ?? line, atEnd: atEnd)
         if isEnabled { scrollPreview?(line, false) }
     }
 
-    public func previewDidScroll(to line: Double) {
-        updateCurrent(line)
+    public func previewDidScroll(to line: Double, reading: Double? = nil, atEnd: Bool = false) {
+        updateCurrent(reading ?? line, atEnd: atEnd)
         if isEnabled { scrollEditor?(line, false) }
     }
 
@@ -37,8 +42,8 @@ public final class ScrollSync {
         scrollPreview?(Double(line), true)
     }
 
-    private func updateCurrent(_ line: Double) {
-        let whole = max(1, Int(line + 0.25))
+    private func updateCurrent(_ line: Double, atEnd: Bool = false) {
+        let whole = atEnd ? Int.max : max(1, Int(line + 0.25))
         if whole != currentLine { currentLine = whole }
     }
 }
