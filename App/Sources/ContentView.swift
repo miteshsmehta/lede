@@ -74,8 +74,17 @@ struct ContentView: View {
             panes
         }
         .animation(.easeInOut(duration: 0.22), value: showOutline)
+        .focusedSceneValue(\.exportContext, exportContext)
         .onAppear { sync.isEnabled = syncScrolling }
         .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
+    }
+
+    private var themeCSS: String {
+        theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont)
+    }
+
+    private var exportContext: ExportContext {
+        ExportContext(html: renderedHTML, themeCSS: themeCSS, documentDirectory: imageFolder, fileURL: fileURL)
     }
 
     /// The heading face in use: the reader's override, else the theme's.
@@ -110,7 +119,7 @@ struct ContentView: View {
             if mode != .editor {
                 MarkdownPreview(
                     html: renderedHTML,
-                    themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
+                    themeCSS: themeCSS,
                     layout: layout,
                     documentDirectory: imageFolder,
                     scale: textScale,

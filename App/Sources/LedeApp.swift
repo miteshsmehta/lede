@@ -14,6 +14,7 @@ struct LedeApp: App {
         }
         .commands {
             LedeCommands()
+            ExportCommands()
         }
         Settings {
             SettingsView()

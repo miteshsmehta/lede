@@ -41,6 +41,7 @@ enum PreviewTemplate {
       const darkQuery = matchMedia('(prefers-color-scheme: dark)');
       let mermaidLoad = null;
       let katexLoad = null;
+      let rendering = Promise.resolve();
       let generation = 0;
 
       function loadScript(name) {
@@ -298,10 +299,34 @@ enum PreviewTemplate {
           resolveImages(content);
           highlightCode(content);
           collectDiagrams(content);
-          renderMath(content);
+          const math = renderMath(content);
           markBreakouts();
           blocks = Array.from(content.querySelectorAll(':scope > [data-line]'));
-          renderDiagrams();
+          rendering = Promise.all([math, renderDiagrams()]);
+        },
+        /// Resolves once math, diagrams and fonts have finished (used before export and printing).
+        async settle() {
+          await rendering;
+          await document.fonts.ready;
+          // A timer, not requestAnimationFrame: the export renders in an offscreen window, where
+          // WebKit doesn't run animation frames, so a frame callback would never come.
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          markBreakouts();
+        },
+        /// A standalone copy of the rendered page: no scripts, plus the font families actually used.
+        exportPage(title) {
+          const root = document.documentElement.cloneNode(true);
+          root.querySelectorAll('script, meta[http-equiv]').forEach((el) => el.remove());
+          const head = root.querySelector('head');
+          const titleEl = document.createElement('title');
+          titleEl.textContent = title;
+          head.prepend(titleEl);
+          const viewport = document.createElement('meta');
+          viewport.name = 'viewport';
+          viewport.content = 'width=device-width, initial-scale=1';
+          head.prepend(viewport);
+          const families = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, ''));
+          return { html: '<!doctype html>\\n' + root.outerHTML, families: [...new Set(families)] };
         },
         setTheme(css) {
           document.getElementById('theme').textContent = css;
