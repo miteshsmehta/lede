@@ -32,7 +32,11 @@ public struct HTMLRenderer: Sendable {
                 output += html
                 continue
             }
-            output += tagLines(html, start: range.lowerBound.line, end: range.upperBound.line + 1)
+            // Some blocks (e.g. thematic breaks) end at column 1 of the following line, i.e. their range
+            // includes the trailing newline; that line is not part of the block.
+            let upper = range.upperBound
+            let lastLine = upper.column == 1 && upper.line > range.lowerBound.line ? upper.line - 1 : upper.line
+            output += tagLines(html, start: range.lowerBound.line, end: lastLine + 1)
         }
         return output
     }
