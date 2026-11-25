@@ -44,7 +44,6 @@ struct ContentView: View {
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
     @State private var stats = TextStats("")
-    @State private var lineCount = 1
     @State private var imageFolder: URL?
     @State private var needsImageAccess = false
     @State private var watcher: FileWatcher?
@@ -67,8 +66,7 @@ struct ContentView: View {
                     sync: sync,
                     style: outlineStyle,
                     fallbackTitle: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
-                    stats: stats,
-                    lineCount: lineCount
+                    stats: stats
                 )
                 .frame(width: 290)
                 .transition(.move(edge: .leading).combined(with: .opacity))
@@ -177,7 +175,6 @@ struct ContentView: View {
             renderedHTML = HTMLRenderer().render(document.text)
             outline = Outline.items(in: MarkdownParser().parse(document.text))
             stats = TextStats(document.text)
-            lineCount = LineIndex(document.text).lineCount
             updateImageAccess()
         }
         .onAppear { startWatching() }
