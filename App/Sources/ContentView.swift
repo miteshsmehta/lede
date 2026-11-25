@@ -43,6 +43,8 @@ struct ContentView: View {
     @SceneStorage("showOutline") private var showOutline = true
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
+    @State private var stats = TextStats("")
+    @State private var lineCount = 1
     @State private var imageFolder: URL?
     @State private var needsImageAccess = false
     @State private var watcher: FileWatcher?
@@ -59,12 +61,25 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: outlineVisibility) {
-            OutlineSidebar(items: outline, sync: sync, accent: Color(nsColor: EditorStyle(theme: theme).accent))
+            OutlineSidebar(
+                items: outline,
+                sync: sync,
+                accent: Color(nsColor: EditorStyle(theme: theme).accent),
+                titleFamily: FontChoice.family(cssStack: headingFontCSS),
+                fallbackTitle: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
+                stats: stats,
+                lineCount: lineCount
+            )
         } detail: {
             panes
         }
         .onAppear { sync.isEnabled = syncScrolling }
         .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
+    }
+
+    /// The heading face in use: the reader's override, else the theme's.
+    private var headingFontCSS: String {
+        FontChoice.heading.first { $0.id == headingFont && !$0.css.isEmpty }?.css ?? theme.fonts.heading
     }
 
     private var outlineVisibility: Binding<NavigationSplitViewVisibility> {
@@ -134,6 +149,8 @@ struct ContentView: View {
             guard !Task.isCancelled else { return }
             renderedHTML = HTMLRenderer().render(document.text)
             outline = Outline.items(in: MarkdownParser().parse(document.text))
+            stats = TextStats(document.text)
+            lineCount = LineIndex(document.text).lineCount
             updateImageAccess()
         }
         .onAppear { startWatching() }
