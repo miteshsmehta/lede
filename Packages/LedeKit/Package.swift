@@ -40,5 +40,6 @@ let package = Package(
         .testTarget(name: "MarkdownRenderTests", dependencies: ["MarkdownRender"]),
         .testTarget(name: "ThemingTests", dependencies: ["Theming"]),
         .testTarget(name: "EditorKitTests", dependencies: ["EditorKit"]),
+        .testTarget(name: "PreviewKitTests", dependencies: ["PreviewKit"]),
     ]
 )

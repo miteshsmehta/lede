@@ -46,6 +46,8 @@ targets:
         com.apple.security.files.user-selected.read-write: true
         # Remember folders the user allowed (images next to a document).
         com.apple.security.files.bookmarks.app-scope: true
+        # Print and Export as PDF.
+        com.apple.security.print: true
         # WKWebView's helper processes need this inside the sandbox; the preview itself loads nothing remote.
         com.apple.security.network.client: true
     dependencies:

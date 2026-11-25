@@ -63,8 +63,17 @@ struct ContentView: View {
         } detail: {
             panes
         }
+        .focusedSceneValue(\.exportContext, exportContext)
         .onAppear { sync.isEnabled = syncScrolling }
         .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
+    }
+
+    private var themeCSS: String {
+        theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont)
+    }
+
+    private var exportContext: ExportContext {
+        ExportContext(html: renderedHTML, themeCSS: themeCSS, documentDirectory: imageFolder, fileURL: fileURL)
     }
 
     private var outlineVisibility: Binding<NavigationSplitViewVisibility> {
@@ -83,7 +92,7 @@ struct ContentView: View {
             if mode != .editor {
                 MarkdownPreview(
                     html: renderedHTML,
-                    themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
+                    themeCSS: themeCSS,
                     layout: layout,
                     documentDirectory: imageFolder,
                     scale: textScale,
