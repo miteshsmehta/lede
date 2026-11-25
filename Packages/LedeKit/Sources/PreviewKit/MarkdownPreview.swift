@@ -103,7 +103,9 @@ public struct MarkdownPreview: NSViewRepresentable {
         func receive(_ message: WKScriptMessage) {
             guard let body = message.body as? [String: Any], body["type"] as? String == "scroll",
                   let line = (body["line"] as? NSNumber)?.doubleValue else { return }
-            sync?.previewDidScroll(to: line)
+            let reading = (body["reading"] as? NSNumber)?.doubleValue
+            let atEnd = (body["atEnd"] as? NSNumber)?.boolValue ?? false
+            sync?.previewDidScroll(to: line, reading: reading, atEnd: atEnd)
         }
 
         func setDocumentDirectory(_ directory: URL?, in webView: WKWebView) {

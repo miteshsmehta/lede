@@ -69,5 +69,10 @@ import Testing
         #expect(sync.currentLine == 20)
         sync.jump(to: 3)
         #expect(previewLines == [12.5, 3])
+        sync.isEnabled = true
+        sync.previewDidScroll(to: 40, reading: 52, atEnd: false)
+        #expect(sync.currentLine == 52)
+        sync.previewDidScroll(to: 41, reading: 53, atEnd: true)
+        #expect(sync.currentLine == Int.max)
     }
 }
