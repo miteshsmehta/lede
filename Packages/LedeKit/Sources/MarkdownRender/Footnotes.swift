@@ -13,7 +13,8 @@ struct Footnotes {
 
     private(set) var definitions: [Definition] = []
 
-    /// Returns the source with footnote definitions removed.
+    /// Returns the source with footnote definitions blanked out (kept as empty lines so source line
+    /// numbers still match the editor).
     mutating func extract(from source: String) -> String {
         var kept: [Substring] = []
         var inFence = false
@@ -24,6 +25,7 @@ struct Footnotes {
             }
             if !inFence, let definition = Self.parseDefinition(line) {
                 definitions.append(definition)
+                kept.append("")
                 continue
             }
             kept.append(line)

@@ -67,11 +67,78 @@ enum PreviewTemplate {
         root.querySelectorAll('li > input[type="checkbox"]').forEach((box) => box.parentElement.classList.add('task'));
       }
 
+      // Heading ids so in-document links like [Setup](#setup) work, GitHub-style.
+      function slugHeadings(root) {
+        const seen = {};
+        root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
+          if (heading.id) return;
+          const slug = heading.textContent.trim().toLowerCase()
+            .replace(/[^\\p{L}\\p{N}\\s_-]/gu, '').replace(/\\s+/g, '-');
+          if (!slug) return;
+          const count = seen[slug] || 0;
+          seen[slug] = count + 1;
+          heading.id = count ? slug + '-' + count : slug;
+        });
+      }
+
+      // Scroll sync: top-level blocks carry their source lines (data-line, data-end exclusive).
+      let blocks = [];
+      let ignoreScrollUntil = 0;
+
+      function spans() {
+        return blocks.map((el) => {
+          const top = el.getBoundingClientRect().top + window.scrollY;
+          return { start: +el.dataset.line, end: +el.dataset.end, top, bottom: top + el.offsetHeight };
+        });
+      }
+
+      function yForLine(line) {
+        const s = spans();
+        if (!s.length) return 0;
+        for (let i = 0; i < s.length; i++) {
+          const b = s[i];
+          if (line >= b.end) continue;
+          if (line >= b.start) return b.top + (line - b.start) / Math.max(1, b.end - b.start) * (b.bottom - b.top);
+          const prev = s[i - 1];
+          const gapLine = prev ? prev.end : 1, gapTop = prev ? prev.bottom : 0;
+          return gapTop + (line - gapLine) / Math.max(1, b.start - gapLine) * (b.top - gapTop);
+        }
+        return s[s.length - 1].bottom;
+      }
+
+      function lineForY(y) {
+        const s = spans();
+        if (!s.length) return 1;
+        for (let i = 0; i < s.length; i++) {
+          const b = s[i];
+          if (y >= b.bottom) continue;
+          if (y >= b.top) return b.start + (y - b.top) / Math.max(1, b.bottom - b.top) * (b.end - b.start);
+          const prev = s[i - 1];
+          const gapLine = prev ? prev.end : 1, gapTop = prev ? prev.bottom : 0;
+          return gapLine + (y - gapTop) / Math.max(1, b.top - gapTop) * (b.start - gapLine);
+        }
+        return s[s.length - 1].end;
+      }
+
+      let scrollQueued = false;
+      window.addEventListener('scroll', () => {
+        if (performance.now() < ignoreScrollUntil || scrollQueued) return;
+        scrollQueued = true;
+        requestAnimationFrame(() => {
+          scrollQueued = false;
+          window.webkit?.messageHandlers?.lede?.postMessage({ type: 'scroll', line: lineForY(window.scrollY) });
+        });
+      }, { passive: true });
+
       function collectDiagrams(root) {
         root.querySelectorAll('pre > code.language-mermaid').forEach((code) => {
           const figure = document.createElement('figure');
           figure.className = 'diagram';
           figure.dataset.source = code.textContent;
+          if (code.parentElement.dataset.line) {
+            figure.dataset.line = code.parentElement.dataset.line;
+            figure.dataset.end = code.parentElement.dataset.end;
+          }
           code.parentElement.replaceWith(figure);
         });
         return root.querySelectorAll('figure.diagram');
@@ -154,9 +221,11 @@ enum PreviewTemplate {
           generation += 1;
           content.innerHTML = html;
           markTasks(content);
+          slugHeadings(content);
           resolveImages(content);
           highlightCode(content);
           collectDiagrams(content);
+          blocks = Array.from(content.querySelectorAll(':scope > [data-line]'));
           renderDiagrams();
         },
         setTheme(css) {
@@ -165,6 +234,12 @@ enum PreviewTemplate {
           renderDiagrams();
         },
         setFullWidth(on) { document.body.classList.toggle('full-width', on); },
+        scrollToLine(line, animated) {
+          // Ignore the scroll events this causes so they aren't reported back to the editor.
+          ignoreScrollUntil = performance.now() + (animated ? 800 : 150);
+          const top = Math.max(0, yForLine(line) - (animated ? 24 : 0));
+          window.scrollTo({ top, behavior: animated ? 'smooth' : 'instant' });
+        },
         setScale(scale) { document.documentElement.style.setProperty('--scale', String(scale)); },
         reloadImages() {
           content.querySelectorAll('img').forEach((img) => {

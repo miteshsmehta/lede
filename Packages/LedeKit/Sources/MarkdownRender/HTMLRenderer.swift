@@ -3,8 +3,8 @@ import MarkdownCore
 
 /// Turns Markdown into the HTML fragment shown in the preview.
 ///
-/// Uses swift-markdown's formatter plus a footnotes pass. A custom walker will later add
-/// source-line attributes for scroll sync.
+/// Uses swift-markdown's formatter plus a footnotes pass. Each top-level block carries its source lines
+/// (`data-line`, `data-end`, 1-based, end exclusive) so the preview can follow the editor and the outline.
 public struct HTMLRenderer: Sendable {
     private let parser = MarkdownParser()
 
@@ -13,10 +13,39 @@ public struct HTMLRenderer: Sendable {
     public func render(_ source: String) -> String {
         var footnotes = Footnotes()
         let body = footnotes.extract(from: source)
-        let html = HTMLFormatter.format(parser.parse(body))
+        let html = Self.formatWithLines(parser.parse(body))
         return footnotes.apply(to: html) { markdown in
             Self.stripParagraph(HTMLFormatter.format(parser.parse(markdown)))
         }
+    }
+
+    /// Formats each top-level block on its own and tags its opening element with its source lines.
+    static func formatWithLines(_ document: Document) -> String {
+        var output = ""
+        for block in document.children {
+            let html = HTMLFormatter.format(block)
+            if block is HTMLBlock {
+                output += html
+                continue
+            }
+            guard let range = block.range else {
+                output += html
+                continue
+            }
+            output += tagLines(html, start: range.lowerBound.line, end: range.upperBound.line + 1)
+        }
+        return output
+    }
+
+    /// Adds `data-line`/`data-end` to the first element of `html`, if it opens with one.
+    static func tagLines(_ html: String, start: Int, end: Int) -> String {
+        guard html.hasPrefix("<"), let second = html.dropFirst().first, second.isLetter else { return html }
+        guard let nameEnd = html.dropFirst().firstIndex(where: { $0 == " " || $0 == ">" || $0 == "/" }) else {
+            return html
+        }
+        var tagged = html
+        tagged.insert(contentsOf: " data-line=\"\(start)\" data-end=\"\(end)\"", at: nameEnd)
+        return tagged
     }
 
     /// Unwraps a single `<p>…</p>` so a footnote reads inline.

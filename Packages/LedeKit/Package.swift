@@ -33,6 +33,7 @@ let package = Package(
         ),
         .target(
             name: "PreviewKit",
+            dependencies: ["MarkdownCore"],
             resources: [.process("Resources"), .copy("Fonts"), .copy("Web")]
         ),
         .testTarget(name: "MarkdownCoreTests", dependencies: ["MarkdownCore"]),

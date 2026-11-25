@@ -39,6 +39,10 @@ struct ContentView: View {
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
+    @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
+    @SceneStorage("showOutline") private var showOutline = true
+    @State private var sync = ScrollSync()
+    @State private var outline: [OutlineItem] = []
     @State private var imageFolder: URL?
     @State private var needsImageAccess = false
     @State private var watcher: FileWatcher?
@@ -54,9 +58,26 @@ struct ContentView: View {
     }
 
     var body: some View {
+        NavigationSplitView(columnVisibility: outlineVisibility) {
+            OutlineSidebar(items: outline, sync: sync, accent: Color(nsColor: EditorStyle(theme: theme).accent))
+        } detail: {
+            panes
+        }
+        .onAppear { sync.isEnabled = syncScrolling }
+        .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
+    }
+
+    private var outlineVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { showOutline ? .all : .detailOnly },
+            set: { showOutline = $0 != .detailOnly }
+        )
+    }
+
+    private var panes: some View {
         HSplitView {
             if mode != .preview {
-                MarkdownTextEditor(text: $document.text, style: EditorStyle(theme: theme, size: CGFloat(Zoom.editorBaseSize * textScale)))
+                MarkdownTextEditor(text: $document.text, style: EditorStyle(theme: theme, size: CGFloat(Zoom.editorBaseSize * textScale)), sync: sync)
                     .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
             }
             if mode != .editor {
@@ -65,7 +86,8 @@ struct ContentView: View {
                     themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
                     fullWidth: fullWidth,
                     documentDirectory: imageFolder,
-                    scale: textScale
+                    scale: textScale,
+                    sync: sync
                 )
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -111,6 +133,7 @@ struct ContentView: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             renderedHTML = HTMLRenderer().render(document.text)
+            outline = Outline.items(in: MarkdownParser().parse(document.text))
             updateImageAccess()
         }
         .onAppear { startWatching() }

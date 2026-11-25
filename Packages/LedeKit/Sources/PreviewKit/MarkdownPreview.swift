@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownCore
 import SwiftUI
 import WebKit
 
@@ -12,19 +13,23 @@ public struct MarkdownPreview: NSViewRepresentable {
     public var documentDirectory: URL?
     /// Text zoom, 1 = 100%.
     public var scale: Double
+    /// Shared scroll position with the editor and outline.
+    public var sync: ScrollSync?
 
     public init(
         html: String,
         themeCSS: String,
         fullWidth: Bool = false,
         documentDirectory: URL? = nil,
-        scale: Double = 1
+        scale: Double = 1,
+        sync: ScrollSync? = nil
     ) {
         self.html = html
         self.themeCSS = themeCSS
         self.fullWidth = fullWidth
         self.documentDirectory = documentDirectory
         self.scale = scale
+        self.sync = sync
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -38,6 +43,7 @@ public struct MarkdownPreview: NSViewRepresentable {
         assets.documentDirectory = documentDirectory
         context.coordinator.assets = assets
         configuration.setURLSchemeHandler(assets, forURLScheme: AssetSchemeHandler.scheme)
+        configuration.userContentController.add(MessageProxy(context.coordinator), name: "lede")
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.loadHTMLString(PreviewTemplate.page(themeCSS: themeCSS), baseURL: nil)
@@ -45,6 +51,7 @@ public struct MarkdownPreview: NSViewRepresentable {
     }
 
     public func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.attach(sync: sync, to: webView)
         context.coordinator.setDocumentDirectory(documentDirectory, in: webView)
         context.coordinator.show(State(html: html, css: themeCSS, fullWidth: fullWidth, scale: scale), in: webView)
     }
@@ -62,6 +69,22 @@ public struct MarkdownPreview: NSViewRepresentable {
         private var pending: State?
         private var shown: State?
         var assets: AssetSchemeHandler?
+        private weak var sync: ScrollSync?
+
+        func attach(sync: ScrollSync?, to webView: WKWebView) {
+            guard self.sync !== sync else { return }
+            self.sync = sync
+            sync?.scrollPreview = { [weak self, weak webView] line, animated in
+                guard let self, let webView, self.isLoaded else { return }
+                webView.evaluateJavaScript("lede.scrollToLine(\(line), \(animated))")
+            }
+        }
+
+        func receive(_ message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any], body["type"] as? String == "scroll",
+                  let line = (body["line"] as? NSNumber)?.doubleValue else { return }
+            sync?.previewDidScroll(to: line)
+        }
 
         func setDocumentDirectory(_ directory: URL?, in webView: WKWebView) {
             guard let assets, assets.documentDirectory != directory else { return }
@@ -118,5 +141,19 @@ public struct MarkdownPreview: NSViewRepresentable {
             }
             return json
         }
+    }
+}
+
+/// Forwards page messages without the content controller retaining the coordinator.
+@MainActor
+private final class MessageProxy: NSObject, WKScriptMessageHandler {
+    weak var coordinator: MarkdownPreview.Coordinator?
+
+    init(_ coordinator: MarkdownPreview.Coordinator) {
+        self.coordinator = coordinator
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        coordinator?.receive(message)
     }
 }
