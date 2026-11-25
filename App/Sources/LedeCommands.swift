@@ -2,6 +2,9 @@ import PreviewKit
 import SwiftUI
 import Theming
 
+/// SwiftUI also declares a `PreviewLayout` (for Xcode previews); in the app it always means ours.
+typealias PreviewLayout = PreviewKit.PreviewLayout
+
 enum SettingsKey {
     static let themeID = "themeID"
     /// Before wide mode this was a Bool; read once to carry the old choice over.
