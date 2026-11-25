@@ -35,7 +35,7 @@ struct ContentView: View {
     @SceneStorage("viewMode") private var mode: ViewMode = .split
     @State private var renderedHTML = ""
     @AppStorage(SettingsKey.themeID) private var themeID = Theme.paper.id
-    @AppStorage(SettingsKey.fullWidth) private var fullWidth = false
+    @AppStorage(SettingsKey.previewLayout) private var layout: PreviewLayout = .readable
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
@@ -84,7 +84,7 @@ struct ContentView: View {
                 MarkdownPreview(
                     html: renderedHTML,
                     themeCSS: theme.css() + FontChoice.overrideCSS(bodyID: bodyFont, headingID: headingFont),
-                    fullWidth: fullWidth,
+                    layout: layout,
                     documentDirectory: imageFolder,
                     scale: textScale,
                     sync: sync
@@ -110,10 +110,15 @@ struct ContentView: View {
                 .help("Switch between editor, split and preview")
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                Toggle(isOn: $fullWidth) {
-                    Label("Full Width", systemImage: "arrow.left.and.right")
+                Menu {
+                    Picker("Width", selection: $layout) {
+                        ForEach(PreviewLayout.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Width", systemImage: layout.symbol)
                 }
-                .help("Use the full window width for the preview")
+                .help("Choose how wide the preview runs")
 
                 Menu {
                     Picker("Theme", selection: $themeID) {
