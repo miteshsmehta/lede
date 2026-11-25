@@ -28,6 +28,13 @@ struct FontChoice: Identifiable, Hashable {
         FontChoice(id: "new-york", name: "New York", css: "ui-serif, Georgia, serif"),
     ]
 
+    /// First real family in a CSS font stack, for use in native UI; nil for system stacks.
+    static func family(cssStack: String) -> String? {
+        guard let first = cssStack.split(separator: ",").first else { return nil }
+        let name = first.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        return name.isEmpty || name.hasPrefix("-") || name.hasPrefix("ui-") || name == "system-ui" ? nil : name
+    }
+
     /// CSS appended after the theme's variables so a chosen font wins in light and dark mode.
     static func overrideCSS(bodyID: String, headingID: String) -> String {
         var vars: [String] = []
