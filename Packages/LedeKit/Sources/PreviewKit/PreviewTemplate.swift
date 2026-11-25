@@ -8,6 +8,7 @@ enum PreviewTemplate {
         <head>
         <meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' lede-asset:; img-src lede-asset: data:; font-src lede-asset: data:">
+        <style id="katex">\(katexCSS)</style>
         <style id="base">\(baseCSS)</style>
         <style id="theme">\(themeCSS)</style>
         <script src="lede-asset://js/highlight.min.js"></script>
@@ -26,12 +27,20 @@ enum PreviewTemplate {
         return css
     }()
 
+    /// KaTeX's stylesheet, with fonts served from `lede-asset://fonts/`.
+    static let katexCSS: String = {
+        guard let url = Bundle.module.url(forResource: "katex.min", withExtension: "css", subdirectory: "Web"),
+              let css = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return css
+    }()
+
     /// Page logic: content/theme updates, code highlighting, and lazily loaded Mermaid.
     static let script = """
     (() => {
       const content = document.getElementById('content');
       const darkQuery = matchMedia('(prefers-color-scheme: dark)');
       let mermaidLoad = null;
+      let katexLoad = null;
       let generation = 0;
 
       function loadScript(name) {
@@ -50,7 +59,7 @@ enum PreviewTemplate {
 
       function highlightCode(root) {
         if (!window.hljs) return;
-        root.querySelectorAll('pre code[class*="language-"]:not(.language-mermaid)').forEach((el) => {
+        root.querySelectorAll('pre code[class*="language-"]:not(.language-mermaid):not(.language-math)').forEach((el) => {
           try { hljs.highlightElement(el); } catch (e) { console.error(e); }
         });
       }
@@ -160,6 +169,40 @@ enum PreviewTemplate {
         });
       }
 
+      // Math: $…$ / $$…$$ arrive as span.math[data-tex]; ```math fences become display math too.
+      async function renderMath(root) {
+        root.querySelectorAll('pre > code.language-math').forEach((code) => {
+          const span = document.createElement('span');
+          span.className = 'math display';
+          span.dataset.tex = code.textContent;
+          const pre = code.parentElement;
+          const p = document.createElement('p');
+          if (pre.dataset.line) { p.dataset.line = pre.dataset.line; p.dataset.end = pre.dataset.end; }
+          p.appendChild(span);
+          pre.replaceWith(p);
+        });
+        const spans = root.querySelectorAll('span.math[data-tex]');
+        if (!spans.length) return;
+        if (!katexLoad) katexLoad = loadScript('katex.min.js');
+        try { await katexLoad; } catch (e) { console.error('KaTeX failed to load', e); return; }
+        spans.forEach((span) => {
+          if (span.dataset.rendered) return;
+          try {
+            katex.render(span.dataset.tex, span, {
+              displayMode: span.classList.contains('display'),
+              throwOnError: false,
+              strict: 'ignore',
+              trust: false,
+              output: 'html',
+            });
+          } catch (e) {
+            span.textContent = span.dataset.tex;
+            span.classList.add('error');
+          }
+          span.dataset.rendered = '1';
+        });
+      }
+
       async function renderDiagrams() {
         const figures = content.querySelectorAll('figure.diagram');
         if (!figures.length) return;
@@ -225,6 +268,7 @@ enum PreviewTemplate {
           resolveImages(content);
           highlightCode(content);
           collectDiagrams(content);
+          renderMath(content);
           blocks = Array.from(content.querySelectorAll(':scope > [data-line]'));
           renderDiagrams();
         },
