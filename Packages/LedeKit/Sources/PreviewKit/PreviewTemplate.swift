@@ -366,6 +366,8 @@ enum PreviewTemplate {
           const needle = query.toLowerCase();
           let count = 0;
           for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) count++;
+          // No match: drop the previous match's highlight so it doesn't look found.
+          if (!count) { selection.removeAllRanges(); return 0; }
           if (count && !window.find(query, false, backwards, true, false, false, false)) {
             selection.removeAllRanges();
             window.find(query, false, backwards, true, false, false, false);
