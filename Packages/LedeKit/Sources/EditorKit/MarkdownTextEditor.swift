@@ -60,6 +60,10 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         context.coordinator.text = $text
         if textView.string != text {
+            // Replaced from outside (e.g. reloaded from disk): earlier typing undo entries refer to
+            // ranges in the old text, and undoing them would raise an out-of-bounds exception.
+            textView.undoManager?.removeAllActions(withTarget: textView.textStorage as Any)
+            textView.undoManager?.removeAllActions(withTarget: textView)
             textView.string = text
             context.coordinator.textChanged()
             context.coordinator.rehighlight(textView)
