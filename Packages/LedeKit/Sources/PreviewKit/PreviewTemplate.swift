@@ -1,13 +1,15 @@
 import Foundation
 
 enum PreviewTemplate {
-    static func page(themeCSS: String) -> String {
+    /// The page, with a fresh script nonce: only Lede's own scripts run, never inline handlers or
+    /// scripts that arrive in a document's raw HTML.
+    static func page(themeCSS: String, nonce: String = UUID().uuidString) -> String {
         """
         <!doctype html>
         <html>
         <head>
         <meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' lede-asset:; img-src lede-asset: data:; font-src lede-asset: data:">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-\(nonce)' lede-asset:; img-src lede-asset: data:; font-src lede-asset: data:">
         <style id="katex">\(katexCSS)</style>
         <style id="base">\(baseCSS)</style>
         <style id="theme">\(themeCSS)</style>
@@ -15,7 +17,7 @@ enum PreviewTemplate {
         </head>
         <body>
         <article id="content"></article>
-        <script>\(script)</script>
+        <script nonce="\(nonce)">\(script)</script>
         </body>
         </html>
         """

@@ -193,15 +193,7 @@ public struct MarkdownPreview: NSViewRepresentable {
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction
         ) async -> WKNavigationActionPolicy {
-            // Links open in the user's browser; in-page anchors (footnotes, about:blank#…) stay here.
-            if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
-                if url.scheme == "about" {
-                    return url.fragment == nil ? .cancel : .allow
-                }
-                NSWorkspace.shared.open(url)
-                return .cancel
-            }
-            return .allow
+            PreviewNavigation.policy(for: navigationAction)
         }
 
         static func jsString(_ value: String) -> String {

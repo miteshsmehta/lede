@@ -260,9 +260,9 @@ body.viewing-diagram { overflow: hidden; }
 .dv-level { min-width: 48px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dv-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--border); }
 /* Mermaid labels are HTML <p> inside foreignObject: keep prose spacing out of them. */
-figure.diagram svg p { margin: 0; }
+figure.diagram svg p, .diagram-viewer svg p { margin: 0; }
 /* Opaque label backgrounds so connector lines don't strike through edge labels. */
-figure.diagram .edgeLabel rect { opacity: 1 !important; }
+figure.diagram .edgeLabel rect, .diagram-viewer .edgeLabel rect { opacity: 1 !important; }
 figure.diagram.error {
   display: block;
   font-family: var(--font-mono);

@@ -43,11 +43,6 @@ public final class StaticPreview: NSObject, WKNavigationDelegate {
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
-        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
-            if url.scheme == "about" { return url.fragment == nil ? .cancel : .allow }
-            NSWorkspace.shared.open(url)
-            return .cancel
-        }
-        return .allow
+        PreviewNavigation.policy(for: navigationAction)
     }
 }
