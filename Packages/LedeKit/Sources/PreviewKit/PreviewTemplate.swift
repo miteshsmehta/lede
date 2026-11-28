@@ -147,6 +147,38 @@ enum PreviewTemplate {
         });
       }, { passive: true });
 
+      // Find in preview: every match is a Range over one text node; all are tinted with a CSS
+      // highlight and the current one is the selection.
+      let found = { needle: '', generation: -1, ranges: [], index: -1 };
+
+      function findRanges(needle) {
+        const ranges = [];
+        const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const parent = node.parentElement;
+            // KaTeX keeps an invisible MathML copy of each formula; diagrams are SVG text.
+            if (!parent || parent.closest('.katex-mathml, svg')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          },
+        });
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.data.toLowerCase();
+          for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) {
+            const range = document.createRange();
+            range.setStart(node, i);
+            range.setEnd(node, i + needle.length);
+            ranges.push(range);
+          }
+        }
+        return ranges;
+      }
+
+      function clearFind() {
+        found = { needle: '', generation: -1, ranges: [], index: -1 };
+        window.CSS?.highlights?.delete('lede-find');
+        window.getSelection().removeAllRanges();
+      }
+
       function collectDiagrams(root) {
         root.querySelectorAll('pre > code.language-mermaid').forEach((code) => {
           const figure = document.createElement('figure');
@@ -250,6 +282,143 @@ enum PreviewTemplate {
         .flowchart-link, .messageLine0, .messageLine1, .relation, .transition { stroke-width: 1.25px; }
       `;
 
+      // Diagram viewer: expand a diagram to fill the window, then zoom (pinch, ⌘-scroll, + and −)
+      // and pan (scroll or drag). Esc or the close button returns to the page.
+      const expandIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+      function addExpandButton(figure) {
+        const button = document.createElement('button');
+        button.className = 'diagram-expand';
+        button.type = 'button';
+        button.title = 'Expand diagram';
+        button.innerHTML = expandIcon;
+        button.addEventListener('click', (event) => { event.stopPropagation(); openViewer(figure); });
+        figure.appendChild(button);
+        figure.addEventListener('dblclick', () => openViewer(figure));
+      }
+
+      let viewer = null;
+
+      function openViewer(figure) {
+        const source = figure.querySelector('svg');
+        if (!source || viewer) return;
+        const box = source.viewBox.baseVal;
+        const natural = { w: box && box.width ? box.width : source.getBoundingClientRect().width,
+                          h: box && box.height ? box.height : source.getBoundingClientRect().height };
+        const svg = source.cloneNode(true);
+        svg.removeAttribute('style');
+        svg.setAttribute('width', natural.w);
+        svg.setAttribute('height', natural.h);
+
+        const root = document.createElement('div');
+        root.className = 'diagram-viewer';
+        root.tabIndex = -1;
+        const stage = document.createElement('div');
+        stage.className = 'dv-stage';
+        stage.appendChild(svg);
+        const bar = document.createElement('div');
+        bar.className = 'dv-bar';
+        bar.innerHTML = '<button type="button" data-act="out" title="Zoom out (−)">−</button>'
+          + '<span class="dv-level"></span>'
+          + '<button type="button" data-act="in" title="Zoom in (+)">+</button>'
+          + '<span class="dv-sep"></span>'
+          + '<button type="button" data-act="fit" title="Fit to window (0)">Fit</button>'
+          + '<button type="button" data-act="actual" title="Actual size (1)">1:1</button>'
+          + '<span class="dv-sep"></span>'
+          + '<button type="button" data-act="close" title="Close (Esc)">✕</button>';
+        root.append(stage, bar);
+        document.body.appendChild(root);
+        document.body.classList.add('viewing-diagram');
+
+        const view = { scale: 1, x: 0, y: 0 };
+        const level = bar.querySelector('.dv-level');
+        const apply = () => {
+          stage.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+          level.textContent = Math.round(view.scale * 100) + '%';
+        };
+        const zoomTo = (scale, cx = innerWidth / 2, cy = innerHeight / 2) => {
+          scale = Math.min(12, Math.max(0.1, scale));
+          view.x = cx - (cx - view.x) * (scale / view.scale);
+          view.y = cy - (cy - view.y) * (scale / view.scale);
+          view.scale = scale;
+          apply();
+        };
+        const center = (scale) => {
+          view.scale = scale;
+          view.x = (innerWidth - natural.w * scale) / 2;
+          view.y = (innerHeight - 56 - natural.h * scale) / 2;
+          apply();
+        };
+        const fit = () => center(Math.min(4, (innerWidth - 96) / natural.w, (innerHeight - 140) / natural.h));
+        fit();
+
+        root.addEventListener('wheel', (event) => {
+          event.preventDefault();
+          if (event.ctrlKey || event.metaKey) {
+            zoomTo(view.scale * Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
+          } else {
+            view.x -= event.deltaX;
+            view.y -= event.deltaY;
+            apply();
+          }
+        }, { passive: false });
+        let gestureStart = 1;
+        root.addEventListener('gesturestart', (event) => { event.preventDefault(); gestureStart = view.scale; });
+        root.addEventListener('gesturechange', (event) => {
+          event.preventDefault();
+          zoomTo(gestureStart * event.scale, event.clientX, event.clientY);
+        });
+        let drag = null;
+        stage.addEventListener('pointerdown', (event) => {
+          drag = { x: event.clientX - view.x, y: event.clientY - view.y };
+          stage.setPointerCapture(event.pointerId);
+          stage.classList.add('dragging');
+        });
+        stage.addEventListener('pointermove', (event) => {
+          if (!drag) return;
+          view.x = event.clientX - drag.x;
+          view.y = event.clientY - drag.y;
+          apply();
+        });
+        const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+        stage.addEventListener('pointerup', endDrag);
+        stage.addEventListener('pointercancel', endDrag);
+        stage.addEventListener('dblclick', (event) => zoomTo(view.scale * 2, event.clientX, event.clientY));
+
+        const actions = {
+          in: () => zoomTo(view.scale * 1.25),
+          out: () => zoomTo(view.scale / 1.25),
+          fit,
+          actual: () => center(1),
+          close: closeViewer,
+        };
+        bar.addEventListener('click', (event) => actions[event.target.closest('button')?.dataset.act]?.());
+        const onKey = (event) => {
+          const key = { Escape: 'close', '+': 'in', '=': 'in', '-': 'out', '0': 'fit', '1': 'actual' }[event.key];
+          if (!key) return;
+          event.preventDefault();
+          event.stopPropagation();
+          actions[key]();
+        };
+        const onResize = () => fit();
+        document.addEventListener('keydown', onKey, true);
+        window.addEventListener('resize', onResize);
+        viewer = { root, cleanup: () => {
+          document.removeEventListener('keydown', onKey, true);
+          window.removeEventListener('resize', onResize);
+        } };
+        requestAnimationFrame(() => root.classList.add('open'));
+        root.focus();
+      }
+
+      function closeViewer() {
+        if (!viewer) return;
+        viewer.cleanup();
+        viewer.root.remove();
+        viewer = null;
+        document.body.classList.remove('viewing-diagram');
+      }
+
       async function renderDiagrams() {
         const figures = content.querySelectorAll('figure.diagram');
         if (!figures.length) return;
@@ -300,6 +469,7 @@ enum PreviewTemplate {
             if (myGeneration !== generation) return;
             figure.innerHTML = svg;
             fitEdgeLabels(figure);
+            addExpandButton(figure);
             figure.classList.remove('error');
           } catch (e) {
             // Mermaid can leave its temporary render container in <body> when parsing fails.
@@ -313,6 +483,7 @@ enum PreviewTemplate {
       window.lede = {
         setContent(html) {
           generation += 1;
+          closeViewer();
           content.innerHTML = html;
           markTasks(content);
           slugHeadings(content);
@@ -336,7 +507,7 @@ enum PreviewTemplate {
         /// A standalone copy of the rendered page: no scripts, plus the font families actually used.
         exportPage(title) {
           const root = document.documentElement.cloneNode(true);
-          root.querySelectorAll('script, meta[http-equiv]').forEach((el) => el.remove());
+          root.querySelectorAll('script, meta[http-equiv], .diagram-expand, .diagram-viewer').forEach((el) => el.remove());
           const head = root.querySelector('head');
           const titleEl = document.createElement('title');
           titleEl.textContent = title;
@@ -358,23 +529,44 @@ enum PreviewTemplate {
           document.body.classList.toggle('wide', name === 'wide');
           markBreakouts();
         },
-        /// Selects and scrolls to the next (or previous) match and returns how many matches there are.
+        /// Selects and scrolls to the next (or previous) match. Matches any part of a word, ignoring case.
+        /// Returns [match count, current match (1-based)].
         find(query, backwards) {
           const selection = window.getSelection();
-          if (!query) { selection.removeAllRanges(); return 0; }
-          const text = content.innerText.toLowerCase();
-          const needle = query.toLowerCase();
-          let count = 0;
-          for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) count++;
-          // No match: drop the previous match's highlight so it doesn't look found.
-          if (!count) { selection.removeAllRanges(); return 0; }
-          if (count && !window.find(query, false, backwards, true, false, false, false)) {
-            selection.removeAllRanges();
-            window.find(query, false, backwards, true, false, false, false);
+          const needle = (query || '').toLowerCase();
+          if (!needle) { clearFind(); return [0, 0]; }
+          if (needle !== found.needle || found.generation !== generation) {
+            const previous = found.ranges[found.index];
+            found = { needle, generation, ranges: findRanges(needle), index: -1 };
+            window.CSS?.highlights?.set('lede-find', new Highlight(...found.ranges));
+            // Typing on keeps the search where it was (or, for a new search, starts from what's on
+            // screen) rather than jumping back to the top of the document.
+            const ranges = found.ranges;
+            let start = -1;
+            let anchored = false;
+            try {
+              if (previous) {
+                start = ranges.findIndex((r) => r.compareBoundaryPoints(Range.START_TO_START, previous) >= 0);
+                anchored = true;
+              }
+            } catch (e) { /* The previous match was in content that has since been replaced. */ }
+            if (!anchored) start = ranges.findIndex((r) => r.getBoundingClientRect().bottom >= 0);
+            if (start === -1) start = 0;
+            found.index = backwards ? (start - 1 + ranges.length) % Math.max(1, ranges.length) : start;
+          } else if (found.ranges.length) {
+            found.index = (found.index + (backwards ? -1 : 1) + found.ranges.length) % found.ranges.length;
           }
-          const node = selection.rangeCount ? selection.getRangeAt(0).startContainer.parentElement : null;
-          node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          return count;
+          const ranges = found.ranges;
+          // No match: drop the previous match's highlight so it doesn't look found.
+          if (!ranges.length) { window.getSelection().removeAllRanges(); return [0, 0]; }
+          const range = ranges[found.index];
+          selection.removeAllRanges();
+          selection.addRange(range);
+          const rect = range.getBoundingClientRect();
+          if (rect.top < 60 || rect.bottom > window.innerHeight - 40) {
+            window.scrollTo({ top: window.scrollY + rect.top - window.innerHeight / 2, behavior: 'smooth' });
+          }
+          return [ranges.length, found.index + 1];
         },
         scrollToLine(line, animated) {
           // Ignore the scroll events this causes so they aren't reported back to the editor.

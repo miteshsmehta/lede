@@ -52,6 +52,7 @@ struct ReadingControls: View {
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
+    @AppStorage(SettingsKey.showFrontMatter) private var showFrontMatter = true
     var accent: Color
 
     private var hasCustomFonts: Bool { !bodyFont.isEmpty || !headingFont.isEmpty }
@@ -109,6 +110,20 @@ struct ReadingControls: View {
                         .font(.system(size: 11))
                 }
             }
+
+            Toggle(isOn: $showFrontMatter) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Front matter")
+                        .font(.system(size: 13))
+                    Text("Show a document's title, date and tags as a card")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(accent)
+            .padding(.top, 20)
 
             Divider().padding(.vertical, 14)
             SettingsLink {

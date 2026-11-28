@@ -16,6 +16,17 @@ public struct PreviewFindRequest: Equatable, Sendable {
     }
 }
 
+/// Where a find-in-preview step landed: `current` is 1-based, 0 when nothing matched.
+public struct PreviewFindResult: Equatable, Sendable {
+    public var count: Int
+    public var current: Int
+
+    public init(count: Int = 0, current: Int = 0) {
+        self.count = count
+        self.current = current
+    }
+}
+
 /// Preview width modes.
 public enum PreviewLayout: String, CaseIterable, Identifiable, Sendable {
     /// Text at a comfortable line length; everything stays inside it.
@@ -50,8 +61,8 @@ public struct MarkdownPreview: NSViewRepresentable {
     public var sync: ScrollSync?
     /// Latest find-in-preview request; a new `id` runs it.
     public var find: PreviewFindRequest?
-    /// Receives the number of matches after each find.
-    public var onFind: (@MainActor (Int) -> Void)?
+    /// Receives the match count and current match after each find.
+    public var onFind: (@MainActor (PreviewFindResult) -> Void)?
 
     public init(
         html: String,
@@ -61,7 +72,7 @@ public struct MarkdownPreview: NSViewRepresentable {
         scale: Double = 1,
         sync: ScrollSync? = nil,
         find: PreviewFindRequest? = nil,
-        onFind: (@MainActor (Int) -> Void)? = nil
+        onFind: (@MainActor (PreviewFindResult) -> Void)? = nil
     ) {
         self.html = html
         self.themeCSS = themeCSS
@@ -114,16 +125,16 @@ public struct MarkdownPreview: NSViewRepresentable {
         private weak var sync: ScrollSync?
         private var lastFindID: Int?
 
-        func run(_ request: PreviewFindRequest?, in webView: WKWebView, report: (@MainActor (Int) -> Void)?) {
+        func run(_ request: PreviewFindRequest?, in webView: WKWebView, report: (@MainActor (PreviewFindResult) -> Void)?) {
             guard let request, request.id != lastFindID, isLoaded else { return }
             lastFindID = request.id
             Task { @MainActor in
-                let count = try? await webView.callAsyncJavaScript(
+                let result = try? await webView.callAsyncJavaScript(
                     "return lede.find(query, backwards)",
                     arguments: ["query": request.query, "backwards": request.backwards],
                     contentWorld: .page
-                ) as? NSNumber
-                report?(count?.intValue ?? 0)
+                ) as? [NSNumber]
+                report?(PreviewFindResult(count: result?.first?.intValue ?? 0, current: result?.last?.intValue ?? 0))
             }
         }
 

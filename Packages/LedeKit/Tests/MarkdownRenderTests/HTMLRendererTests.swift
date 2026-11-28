@@ -153,4 +153,11 @@ import Testing
         #expect(!html.contains("<hr"))
         #expect(html.contains("<p data-line=\"6\""))
     }
+
+    @Test func leavesTheCardOutWhenHidden() {
+        let html = HTMLRenderer().render("---\ntitle: Notes\n---\n\nBody.", frontMatter: false)
+        #expect(!html.contains("front-matter"))
+        #expect(!html.contains("Notes"))
+        #expect(html.hasPrefix("<p data-line=\"5\""))
+    }
 }

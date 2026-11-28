@@ -36,6 +36,7 @@ struct ContentView: View {
     @State private var renderedHTML = ""
     @AppStorage(SettingsKey.themeID) private var themeID = Theme.paper.id
     @AppStorage(SettingsKey.previewLayout) private var layout: PreviewLayout = .readable
+    @AppStorage(SettingsKey.showFrontMatter) private var showFrontMatter = true
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.bodyFont) private var bodyFont = ""
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
@@ -46,7 +47,7 @@ struct ContentView: View {
     @State private var showPreviewFind = false
     @Environment(\.controlActiveState) private var controlActiveState
     @State private var findQuery = ""
-    @State private var findMatches = 0
+    @State private var findResult = PreviewFindResult()
     @State private var findRequest: PreviewFindRequest?
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
@@ -166,14 +167,14 @@ struct ContentView: View {
                     scale: textScale,
                     sync: sync,
                     find: findRequest,
-                    onFind: { findMatches = $0 }
+                    onFind: { findResult = $0 }
                 )
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     if showPreviewFind {
                         PreviewFindBar(
                             query: $findQuery,
-                            matches: findMatches,
+                            result: findResult,
                             accent: Color(nsColor: EditorStyle(theme: theme).accent),
                             onNext: { runFind(backwards: false) },
                             onPrevious: { runFind(backwards: true) },
@@ -236,11 +237,11 @@ struct ContentView: View {
                 }
             }
         }
-        .task(id: document.text) {
+        .task(id: RenderKey(text: document.text, frontMatter: showFrontMatter)) {
             // Debounce re-rendering while typing.
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            renderedHTML = HTMLRenderer().render(document.text)
+            renderedHTML = HTMLRenderer().render(document.text, frontMatter: showFrontMatter)
             outline = Outline.items(in: MarkdownParser().parse(document.text))
             stats = TextStats(document.text)
             updateImageAccess()
@@ -309,4 +310,10 @@ struct ContentView: View {
         imageFolder = FolderAccess.shared.accessibleDirectory(for: folder)
         needsImageAccess = imageFolder == nil
     }
+}
+
+/// What the preview's HTML depends on: re-render when either changes.
+private struct RenderKey: Equatable {
+    var text: String
+    var frontMatter: Bool
 }

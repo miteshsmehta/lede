@@ -1,9 +1,10 @@
+import PreviewKit
 import SwiftUI
 
 /// A small find field floating over the preview (⌘F when the preview has focus).
 struct PreviewFindBar: View {
     @Binding var query: String
-    var matches: Int
+    var result: PreviewFindResult
     var accent: Color
     var onNext: () -> Void
     var onPrevious: () -> Void
@@ -20,17 +21,17 @@ struct PreviewFindBar: View {
                 .frame(width: 180)
                 .onSubmit(onNext)
             if !query.isEmpty {
-                Text(matches == 0 ? "No matches" : matches == 1 ? "1 match" : "\(matches) matches")
+                Text(result.count == 0 ? "No matches" : "\(result.current) of \(result.count)")
                     .font(.system(size: 11))
-                    .foregroundStyle(matches == 0 ? AnyShapeStyle(.red.opacity(0.8)) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(result.count == 0 ? AnyShapeStyle(.red.opacity(0.8)) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
             }
             Button(action: onPrevious) { Image(systemName: "chevron.up") }
                 .help("Previous (⇧⌘G)")
-                .disabled(matches == 0)
+                .disabled(result.count == 0)
             Button(action: onNext) { Image(systemName: "chevron.down") }
                 .help("Next (⌘G)")
-                .disabled(matches == 0)
+                .disabled(result.count == 0)
             Button(action: onClose) { Image(systemName: "xmark") }
                 .keyboardShortcut(.escape, modifiers: [])
         }

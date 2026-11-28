@@ -16,6 +16,7 @@ enum SettingsKey {
     static let syncScrolling = "syncScrolling"
     static let showOutline = "showOutline"
     static let appearance = "appearance"
+    static let showFrontMatter = "showFrontMatter"
 }
 
 /// Menu bar commands, all under View: appearance, typeface, contents, preview width (⌃⌘1–3) and zoom.
@@ -26,6 +27,7 @@ struct LedeCommands: Commands {
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
     @AppStorage(SettingsKey.showOutline) private var showOutline = true
     @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
+    @AppStorage(SettingsKey.showFrontMatter) private var showFrontMatter = true
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
@@ -44,6 +46,7 @@ struct LedeCommands: Commands {
             }
             Toggle("Show Contents", isOn: $showOutline)
                 .keyboardShortcut("s", modifiers: [.command, .control])
+            Toggle("Show Front Matter", isOn: $showFrontMatter)
             Toggle("Sync Scrolling", isOn: $syncScrolling)
             Divider()
             Button("Zoom In") { textScale = Zoom.clamp(textScale + Zoom.step) }

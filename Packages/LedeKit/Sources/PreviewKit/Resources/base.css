@@ -187,6 +187,78 @@ figure.diagram {
   overflow-x: auto;
 }
 figure.diagram svg { max-width: 100%; height: auto; }
+figure.diagram:not(.error) { position: relative; }
+
+/* Expand button: appears on hover, top right of the diagram. */
+.diagram-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+.diagram-expand svg { display: block; width: 100%; height: 100%; }
+figure.diagram:hover .diagram-expand { opacity: 1; }
+.diagram-expand:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+body.paper .diagram-expand { display: none; }
+@media print { .diagram-expand, .diagram-viewer { display: none !important; } }
+
+/* Diagram viewer: the diagram alone on the page colour, zoomable. */
+body.viewing-diagram { overflow: hidden; }
+.diagram-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  outline: none;
+}
+.diagram-viewer.open { opacity: 1; }
+.dv-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; cursor: grab; }
+.dv-stage.dragging { cursor: grabbing; }
+.dv-stage svg { display: block; max-width: none !important; }
+.dv-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 92%, var(--code-bg));
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.12);
+  font-family: var(--font-heading);
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+}
+.dv-bar button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dv-bar button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.dv-level { min-width: 48px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dv-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--border); }
 /* Mermaid labels are HTML <p> inside foreignObject: keep prose spacing out of them. */
 figure.diagram svg p { margin: 0; }
 /* Opaque label backgrounds so connector lines don't strike through edge labels. */
@@ -260,6 +332,8 @@ body.static img.missing { display: none; }
 
 /* Find in preview: the current match reads like a highlighter mark. */
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Every other match: a fainter tint (CSS Custom Highlight API). */
+::highlight(lede-find) { background-color: color-mix(in srgb, var(--accent) 14%, transparent); }
 
 /* Front matter: a quiet details card above the document. */
 .front-matter {

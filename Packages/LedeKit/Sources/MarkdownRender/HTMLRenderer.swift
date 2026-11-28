@@ -10,7 +10,8 @@ public struct HTMLRenderer: Sendable {
 
     public init() {}
 
-    public func render(_ source: String) -> String {
+    /// - Parameter frontMatter: show a YAML front matter block as a details card (`false` leaves it out).
+    public func render(_ source: String, frontMatter: Bool = true) -> String {
         var math = MathExtractor()
         var footnotes = Footnotes()
         let body = footnotes.extract(from: math.extract(from: source))
@@ -18,7 +19,7 @@ public struct HTMLRenderer: Sendable {
         let withNotes = footnotes.apply(to: html) { markdown in
             Self.stripParagraph(HTMLFormatter.format(parser.parse(markdown)))
         }
-        let header = FrontMatter.parse(source).map(Self.frontMatterHTML) ?? ""
+        let header = frontMatter ? FrontMatter.parse(source).map(Self.frontMatterHTML) ?? "" : ""
         return header + math.apply(to: withNotes)
     }
 
