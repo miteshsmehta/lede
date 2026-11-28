@@ -18,7 +18,8 @@ public struct HTMLRenderer: Sendable {
         let withNotes = footnotes.apply(to: html) { markdown in
             Self.stripParagraph(HTMLFormatter.format(parser.parse(markdown)))
         }
-        return math.apply(to: withNotes)
+        let header = FrontMatter.parse(source).map(Self.frontMatterHTML) ?? ""
+        return header + math.apply(to: withNotes)
     }
 
     /// Formats each top-level block on its own and tags its opening element with its source lines.
@@ -52,6 +53,30 @@ public struct HTMLRenderer: Sendable {
         var tagged = html
         tagged.insert(contentsOf: " data-line=\"\(start)\" data-end=\"\(end)\"", at: nameEnd)
         return tagged
+    }
+
+    /// Front matter as a details card: a `title` becomes the card's heading, other fields a list.
+    static func frontMatterHTML(_ matter: FrontMatter) -> String {
+        guard !matter.fields.isEmpty else { return "" }
+        let escape = Footnotes.htmlEscaped
+        var html = "<header class=\"front-matter\" data-line=\"1\" data-end=\"\(matter.lineCount + 1)\">"
+        let titleKeys: Set<String> = ["title"]
+        if let title = matter.fields.first(where: { titleKeys.contains($0.key.lowercased()) }), let value = title.values.first {
+            html += "<p class=\"fm-title\">\(escape(value))</p>"
+        }
+        let rest = matter.fields.filter { !titleKeys.contains($0.key.lowercased()) }
+        if !rest.isEmpty {
+            html += "<dl>"
+            for field in rest {
+                let isTags = ["tags", "categories", "keywords"].contains(field.key.lowercased())
+                let value = isTags
+                    ? field.values.map { "<span class=\"fm-tag\">\(escape($0))</span>" }.joined()
+                    : escape(field.values.joined(separator: ", "))
+                html += "<div><dt>\(escape(field.key))</dt><dd>\(value)</dd></div>"
+            }
+            html += "</dl>"
+        }
+        return html + "</header>\n"
     }
 
     /// Unwraps a single `<p>…</p>` so a footnote reads inline.

@@ -76,3 +76,37 @@ import Testing
         #expect(sync.currentLine == Int.max)
     }
 }
+
+@Suite struct FrontMatterTests {
+    let source = """
+    ---
+    title: "Release notes"
+    date: 2026-11-28
+    tags: [lede, docs]
+    authors:
+      - Ada
+      - Grace
+    ---
+    # Heading
+    """
+
+    @Test func parsesFields() throws {
+        let matter = try #require(FrontMatter.parse(source))
+        #expect(matter.lineCount == 8)
+        #expect(matter.fields.map(\.key) == ["title", "date", "tags", "authors"])
+        #expect(matter.fields[0].values == ["Release notes"])
+        #expect(matter.fields[2].values == ["lede", "docs"])
+        #expect(matter.fields[3].values == ["Ada", "Grace"])
+    }
+
+    @Test func keepsLinesAndHidesFromParser() {
+        let items = Outline.items(in: MarkdownParser().parse(source))
+        #expect(items.map(\.title) == ["Heading"])
+        #expect(items.first?.line == 9)
+    }
+
+    @Test func ignoresARuleThatIsNotFrontMatter() {
+        #expect(FrontMatter.parse("Text\n---\n") == nil)
+        #expect(FrontMatter.parse("---\nno closing fence") == nil)
+    }
+}

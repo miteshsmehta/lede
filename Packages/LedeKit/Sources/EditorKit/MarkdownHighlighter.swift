@@ -33,7 +33,7 @@ enum MarkdownHighlighter {
             [.foregroundColor: style.code, .backgroundColor: style.codeBackground]
         case .link:
             [.foregroundColor: style.accent]
-        case .blockQuote:
+        case .blockQuote, .frontMatter:
             [.foregroundColor: style.muted]
         }
     }
