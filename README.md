@@ -7,10 +7,17 @@
 <p align="center">A calm, typography-first Markdown viewer and editor for macOS.</p>
 
 <p align="center">
-  <img src="docs/screenshots/light.png" alt="A document in Lede's Paper typeface, light appearance">
+  <img src="https://img.shields.io/badge/macOS-14%2B-14152B?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-6-5B3FD9?logo=swift&logoColor=white" alt="Swift 6">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4F5466" alt="MIT license"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/miteshsmehta/lede?color=5B3FD9&label=release" alt="Latest release"></a>
 </p>
 
-Most Markdown apps treat reading as an afterthought. Lede starts from it: a quiet page, carefully paired typefaces, one accent colour, and a layout that gets out of the way. You can write too: the editor sits beside the preview and the two scroll together.
+<p align="center">
+  <img src="docs/screenshots/window.png" alt="Lede on macOS: the editor and preview side by side, with the contents panel">
+</p>
+
+Lede opens your Markdown files in a readable preview, with an editor alongside when you want to write.
 
 ## Features
 
