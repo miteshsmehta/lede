@@ -258,6 +258,9 @@ a.footnote-back { border-bottom: 0; font-family: var(--font-heading); }
 /* Quick Look can't read a document's folder: hide images it couldn't load rather than show broken icons. */
 body.static img.missing { display: none; }
 
+/* Find in preview: the current match reads like a highlighter mark. */
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
 /* Front matter: a quiet details card above the document. */
 .front-matter {
   margin: 0 0 2.4em;
