@@ -13,6 +13,7 @@ Minimalist, typography-first Markdown viewer/editor for macOS. See PLAN.md for d
 - Tests: `cd Packages/LedeKit && swift test`
 - Project: `brew install xcodegen && xcodegen generate && open Lede.xcodeproj`
 - CI build: `xcodebuild -project Lede.xcodeproj -scheme Lede -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build`
+- Release zip (ad-hoc signed): `scripts/release.sh` → `build/release/Lede-<version>.zip`
 
 ## Conventions
 - Swift 6 language mode, macOS 14+. Swift Testing for package tests.
