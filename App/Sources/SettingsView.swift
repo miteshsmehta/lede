@@ -22,9 +22,10 @@ struct SettingsView: View {
             } header: {
                 Text("Custom fonts")
             } footer: {
-                Text("These override the \(typeface.name) typeface's fonts. Choose the typeface's own font to go back.")
+                Text("These override the \(typeface.name) typeface. Pick \(typeface.name)'s own font to go back.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)
