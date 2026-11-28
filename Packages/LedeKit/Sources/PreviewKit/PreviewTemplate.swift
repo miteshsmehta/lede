@@ -235,6 +235,21 @@ enum PreviewTemplate {
         requestAnimationFrame(() => { resizeQueued = false; markBreakouts(); });
       });
 
+      // Mermaid's neo look strokes nodes with a gradient via [data-look="neo"].node rect, which outranks
+      // these selectors; !important keeps the outline a single accent colour.
+      const diagramCSS = `
+        * { filter: none !important; }
+        .node rect, .node .label-container, rect.actor, rect.note, .cluster rect,
+        rect.labelBox, .classGroup rect, .stateGroup rect, .er.entityBox, rect.task {
+          rx: 6px; ry: 6px;
+        }
+        .node rect:not(.background), .node polygon, .node circle, .node ellipse, .node path, rect.actor, rect.note,
+        .cluster rect, .classGroup rect, .er.entityBox { stroke-width: 1.25px; stroke: var(--accent) !important; }
+        .actor-line, line.actor-line { stroke-width: 1px; stroke-dasharray: 3 4; }
+        .activation0, .activation1, .activation2 { rx: 2px; ry: 2px; }
+        .flowchart-link, .messageLine0, .messageLine1, .relation, .transition { stroke-width: 1.25px; }
+      `;
+
       async function renderDiagrams() {
         const figures = content.querySelectorAll('figure.diagram');
         if (!figures.length) return;
@@ -251,7 +266,11 @@ enum PreviewTemplate {
           fontFamily: cssVar('--font-heading'),
           // SVG text labels: measured with getBBox, so they never clip and page prose CSS can't reach them.
           htmlLabels: false,
-          flowchart: { htmlLabels: false },
+          flowchart: { htmlLabels: false, padding: 14 },
+          sequence: { actorMargin: 64, boxMargin: 12, messageMargin: 36, mirrorActors: true },
+          // One shape language for every diagram type (Mermaid's defaults differ per type): soft 6px
+          // corners, one-colour hairline outlines, no shadows.
+          themeCSS: diagramCSS,
           themeVariables: {
             darkMode: darkQuery.matches,
             background: cssVar('--bg'),

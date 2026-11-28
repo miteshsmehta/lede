@@ -15,18 +15,29 @@ enum SettingsKey {
     static let headingFont = "headingFont"
     static let syncScrolling = "syncScrolling"
     static let showOutline = "showOutline"
+    static let appearance = "appearance"
 }
 
-/// Menu bar commands: View > preview width (⌃⌘1–3), zoom (⌘= ⌘- ⌘0) and a Theme menu.
+/// Menu bar commands, all under View: appearance, typeface, contents, preview width (⌃⌘1–3) and zoom.
 struct LedeCommands: Commands {
     @AppStorage(SettingsKey.themeID) private var themeID = Theme.paper.id
     @AppStorage(SettingsKey.previewLayout) private var layout: PreviewLayout = .readable
     @AppStorage(SettingsKey.textScale) private var textScale = 1.0
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
     @AppStorage(SettingsKey.showOutline) private var showOutline = true
+    @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
+            }
+            Picker("Typeface", selection: $themeID) {
+                ForEach(Theme.builtIn) { theme in
+                    Text("\(theme.name)  (\(theme.pairingDescription))").tag(theme.id)
+                }
+            }
+            Divider()
             ForEach(Array(PreviewLayout.allCases.enumerated()), id: \.element) { index, option in
                 Toggle(option.title, isOn: Binding(get: { layout == option }, set: { if $0 { layout = option } }))
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .control])
@@ -44,14 +55,6 @@ struct LedeCommands: Commands {
             Button("Actual Size") { textScale = 1.0 }
                 .keyboardShortcut("0", modifiers: .command)
                 .disabled(textScale == 1.0)
-        }
-        CommandMenu("Theme") {
-            Picker("Theme", selection: $themeID) {
-                ForEach(Theme.builtIn) { theme in
-                    Text(theme.name).tag(theme.id)
-                }
-            }
-            .pickerStyle(.inline)
         }
     }
 }
