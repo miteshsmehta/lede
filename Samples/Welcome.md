@@ -4,24 +4,24 @@
 
 Lede is a quiet place to read and write Markdown.[^quiet] Typography and color do the work, so the words come first.
 
-## Why another Markdown app?
+## Made for reading
 
-Most Markdown apps treat rendering as an afterthought. Lede treats it as the *whole point*: a comfortable line length, a warm serif for reading, and **clear, confident headings** that make structure obvious at a glance.
+Lede gives Markdown a comfortable line length, a warm serif for reading, and **clear, confident headings** that make structure obvious at a glance.
 
 > The whole is greater than the sum of its parts. Good typography is invisible until it is missing.
 
-### What works today
+### What you can do
 
-- Open and save `.md` files
-- Editor, split and preview modes
-- The **Paper** theme, in light and dark
-- [Links](https://example.com) open in your browser
+- Read with the editor, the preview, or both side by side
+- Follow along in the contents panel as you scroll
+- Pick a typeface and Light, Sepia or Dark from the **Aa** button
+- Export to PDF or HTML, or print
 
-### Coming next
+### Try it
 
-1. Syntax highlighting for code blocks
-2. Math and diagrams
-3. An outline sidebar and scroll sync
+1. Press ⌘B or ⌘I in the editor to format a word
+2. Hover the diagram below and expand it
+3. Press ⌘F in the preview to find any part of a word
 
 ## A little code
 
@@ -43,11 +43,11 @@ flowchart LR
 
 ## A simple table
 
-| Feature        | Status      | Milestone |
-| -------------- | ----------- | --------- |
-| Paper theme    | In progress | MVP       |
-| Scroll sync    | Planned     | v1        |
-| Quick Look     | Planned     | v1        |
+| Typeface | Headings          | Body           |
+| -------- | ----------------- | -------------- |
+| Paper    | Outfit            | Alegreya       |
+| Folio    | Manrope           | Literata       |
+| Ledger   | Plus Jakarta Sans | Source Serif 4 |
 
 ---
 
@@ -56,6 +56,7 @@ flowchart LR
 Inline `code`, ~~strikethrough~~, and task lists:
 
 - [x] Pick a name
-- [ ] Ship the MVP
+- [x] Ship the first release
+- [ ] Pick a favourite typeface
 
-[^quiet]: No toolbars shouting at you, no sidebars you did not ask for.
+[^quiet]: Just the page, with the tools there when you want them.
