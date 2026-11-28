@@ -242,7 +242,7 @@ enum PreviewTemplate {
           rx: 6px; ry: 6px;
         }
         .node rect, .node polygon, .node circle, .node ellipse, .node path, rect.actor, rect.note,
-        .cluster rect, .classGroup rect, .er.entityBox { stroke-width: 1.25px; }
+        .cluster rect, .classGroup rect, .er.entityBox { stroke-width: 1.25px; stroke: var(--accent); }
         .actor-line, line.actor-line { stroke-width: 1px; stroke-dasharray: 3 4; }
         .activation0, .activation1, .activation2 { rx: 2px; ry: 2px; }
         .flowchart-link, .messageLine0, .messageLine1, .relation, .transition { stroke-width: 1.25px; }
@@ -264,10 +264,10 @@ enum PreviewTemplate {
           fontFamily: cssVar('--font-heading'),
           // SVG text labels: measured with getBBox, so they never clip and page prose CSS can't reach them.
           htmlLabels: false,
-          flowchart: { htmlLabels: false, curve: 'basis', padding: 14 },
+          flowchart: { htmlLabels: false, padding: 14 },
           sequence: { actorMargin: 64, boxMargin: 12, messageMargin: 36, mirrorActors: true },
           // One shape language for every diagram type (Mermaid's defaults differ per type): soft 6px
-          // corners, hairline strokes, no shadows.
+          // corners, one-colour hairline outlines, no shadows.
           themeCSS: diagramCSS,
           themeVariables: {
             darkMode: darkQuery.matches,
