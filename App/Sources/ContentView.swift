@@ -61,8 +61,10 @@ struct ContentView: View {
         fileURL?.deletingLastPathComponent()
     }
 
+    /// The chosen typeface, on the sepia palette when Appearance is Sepia.
     private var theme: Theme {
-        Theme.builtIn.first { $0.id == themeID } ?? .paper
+        let typeface = Theme.builtIn.first { $0.id == themeID } ?? .paper
+        return appearance == .sepia ? typeface.onSepia() : typeface
     }
 
     var body: some View {

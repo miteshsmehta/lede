@@ -17,3 +17,13 @@ import Testing
         #expect(css.contains("--accent: #9B8CFF;"))
     }
 }
+
+@Suite struct SepiaTests {
+    @Test func swapsOnlyTheLightPalette() {
+        let sepia = Theme.paper.onSepia()
+        #expect(sepia.id != Theme.paper.id)
+        #expect(sepia.fonts == Theme.paper.fonts)
+        #expect(sepia.dark == Theme.paper.dark)
+        #expect(sepia.css().contains("--bg: #F5EEDF"))
+    }
+}

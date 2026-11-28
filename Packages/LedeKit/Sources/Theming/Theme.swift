@@ -108,6 +108,25 @@ public extension Theme {
         border: "#2A2E3D"
     )
 
+    /// Sepia palette: warm paper, brown-black ink, a terracotta accent. Lower contrast for long reads.
+    static let sepia = Palette(
+        background: "#F5EEDF",
+        text: "#4D4235",
+        heading: "#2A2016",
+        muted: "#857561",
+        accent: "#A4552F",
+        codeBackground: "#ECE3D0",
+        border: "#E0D4BD"
+    )
+
+    /// This typeface on the sepia palette (used in place of the light palette).
+    func onSepia() -> Theme {
+        var theme = self
+        theme.id = id + "-sepia"
+        theme.light = Self.sepia
+        return theme
+    }
+
     static let monoStack = "\"JetBrains Mono\", ui-monospace, \"SF Mono\", Menlo, monospace"
 
     /// Default: round geometric headings (Outfit) with a warm, literary serif (Alegreya).

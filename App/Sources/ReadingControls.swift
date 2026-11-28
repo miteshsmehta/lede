@@ -4,13 +4,14 @@ import Theming
 
 /// Light, dark, or follow the system. Applies to the whole app: editor, preview and exports.
 enum AppearanceMode: String, CaseIterable, Identifiable {
-    case system, light, dark
+    case system, light, sepia, dark
     var id: Self { self }
 
     var title: String {
         switch self {
         case .system: "Auto"
         case .light: "Light"
+        case .sepia: "Sepia"
         case .dark: "Dark"
         }
     }
@@ -19,6 +20,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         switch self {
         case .system: "circle.lefthalf.filled"
         case .light: "sun.max"
+        case .sepia: "book"
         case .dark: "moon"
         }
     }
@@ -27,7 +29,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     func apply() {
         switch self {
         case .system: NSApp.appearance = nil
-        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .light, .sepia: NSApp.appearance = NSAppearance(named: .aqua)
         case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
         }
     }
