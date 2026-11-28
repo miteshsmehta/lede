@@ -11,8 +11,20 @@ public final class ScrollSync {
     @ObservationIgnored public var isEnabled = true
 
     /// The source line being read in whichever pane moved last (a little below the top edge, or the
-    /// end of the document once scrolled to the bottom); drives the outline's current section.
-    public private(set) var currentLine = 1
+    /// end of the document once scrolled to the bottom).
+    ///
+    /// Not observed: it changes on almost every scroll step, and redrawing views that read it on each
+    /// one made scrolling stutter. Views watch `currentSection`, which changes far less often.
+    @ObservationIgnored public private(set) var currentLine = 1
+
+    /// Index into `sectionLines` of the section being read, nil above the first one.
+    public private(set) var currentSection: Int?
+
+    /// Start line of each outline section, in document order (`Int.max` for one with no line).
+    /// Set whenever the outline changes.
+    @ObservationIgnored public var sectionLines: [Int] = [] {
+        didSet { updateSection() }
+    }
 
     /// Scrolls the editor to a line. Set by the editor; `animated` is a hint.
     @ObservationIgnored public var scrollEditor: (@MainActor (Double, _ animated: Bool) -> Void)?
@@ -43,8 +55,13 @@ public final class ScrollSync {
     }
 
     private func updateCurrent(_ line: Double, atEnd: Bool = false) {
-        let whole = atEnd ? Int.max : max(1, Int(line + 0.25))
-        if whole != currentLine { currentLine = whole }
+        currentLine = atEnd ? Int.max : max(1, Int(line + 0.25))
+        updateSection()
+    }
+
+    private func updateSection() {
+        let section = sectionLines.lastIndex { $0 <= currentLine }
+        if section != currentSection { currentSection = section }
     }
 }
 

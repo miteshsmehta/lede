@@ -243,6 +243,7 @@ struct ContentView: View {
             guard !Task.isCancelled else { return }
             renderedHTML = HTMLRenderer().render(document.text, frontMatter: showFrontMatter)
             outline = Outline.items(in: MarkdownParser().parse(document.text))
+            sync.sectionLines = outline.map { $0.line ?? .max }
             stats = TextStats(document.text)
             updateImageAccess()
         }

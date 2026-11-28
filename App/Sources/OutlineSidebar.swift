@@ -66,9 +66,9 @@ struct OutlineSidebar: View {
         return (title, sections)
     }
 
+    /// Indexes into `items`; ContentView keeps `sync.sectionLines` in step with them.
     private var currentIndex: Int? {
-        let line = sync.currentLine
-        return items.lastIndex { ($0.line ?? .max) <= line }
+        sync.currentSection
     }
 
     var body: some View {
@@ -155,6 +155,8 @@ struct OutlineSidebar: View {
                 }
                 Text(section.item.title)
                     .font(font(for: section, isCurrent: isCurrent))
+                    // Snap the weight: animating it re-renders every glyph outline on each frame.
+                    .animation(nil, value: isCurrent)
                     .foregroundStyle(color(for: section, isCurrent: isCurrent, isHovered: isHovered))
                     .lineLimit(1)
                     .truncationMode(.tail)
