@@ -66,14 +66,17 @@ struct OutlineSidebar: View {
         return (title, sections)
     }
 
-    private var currentIndex: Int? {
-        let line = sync.currentLine
-        return items.lastIndex { ($0.line ?? .max) <= line }
+    /// Index into `items` of the section being read; ContentView keeps `sync.sectionLines` in step
+    /// with them. Above the first section (on the title or the opening lines) that's the first section.
+    private func currentIndex(in sections: [OutlineRow]) -> Int? {
+        guard let first = sections.first?.index else { return nil }
+        guard let current = sync.currentSection, current >= first else { return first }
+        return current
     }
 
     var body: some View {
         let outline = outline
-        let current = currentIndex
+        let current = currentIndex(in: outline.sections)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -155,6 +158,8 @@ struct OutlineSidebar: View {
                 }
                 Text(section.item.title)
                     .font(font(for: section, isCurrent: isCurrent))
+                    // Snap the weight: animating it re-renders every glyph outline on each frame.
+                    .animation(nil, value: isCurrent)
                     .foregroundStyle(color(for: section, isCurrent: isCurrent, isHovered: isHovered))
                     .lineLimit(1)
                     .truncationMode(.tail)

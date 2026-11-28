@@ -21,7 +21,7 @@ public enum EditorCommand: Sendable {
     }
 }
 
-/// Markdown source editor backed by `NSTextView` (TextKit 2), with live, theme-aware highlighting.
+/// Markdown source editor backed by `NSTextView` (TextKit 1), with live, theme-aware highlighting.
 public struct MarkdownTextEditor: NSViewRepresentable {
     @Binding public var text: String
     public var style: EditorStyle
@@ -38,7 +38,7 @@ public struct MarkdownTextEditor: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        let scrollView = Self.makeScrollableTextView()
         guard let textView = scrollView.documentView as? NSTextView else { return scrollView }
         textView.delegate = context.coordinator
         textView.isRichText = false
@@ -53,6 +53,32 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         textView.string = text
         context.coordinator.apply(style, to: textView)
         context.coordinator.attach(scrollView: scrollView, textView: textView, sync: sync)
+        return scrollView
+    }
+
+    /// A scrollable text view on TextKit 1 (`NSLayoutManager`).
+    ///
+    /// TextKit 2's `NSTextView` lays out the visible lines again on the main thread for every scroll
+    /// step, and keeps re-estimating the document's height as lines come into view, so the scroller
+    /// jumps and scrolling stutters even on short files. TextKit 1 lays the document out once and
+    /// scrolls already-drawn text (responsive scrolling), which is what makes TextEdit feel smooth.
+    static func makeScrollableTextView() -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.borderType = .noBorder
+        scrollView.autohidesScrollers = true
+        let textView = NSTextView(usingTextLayoutManager: false)
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
+        // Very long documents lay out only what's been scrolled to.
+        textView.layoutManager?.allowsNonContiguousLayout = true
+        scrollView.documentView = textView
         return scrollView
     }
 
@@ -277,7 +303,9 @@ extension MarkdownTextEditor.Coordinator {
         guard !isFollowing, let line = topLine(), let textView, let scrollView else { return }
         let clip = scrollView.contentView.bounds
         let atEnd = clip.maxY >= textView.frame.height - 4
-        let reading = self.line(atY: clip.minY + clip.height * 0.3)
+        // The eye sits about a third of the way down, but at the very top it's on the first lines:
+        // ease in so the opening section is current until the page has scrolled that far.
+        let reading = self.line(atY: clip.minY + min(clip.height * 0.3, max(0, clip.minY)))
         sync?.editorDidScroll(to: line, reading: reading, atEnd: atEnd)
     }
 
@@ -289,46 +317,42 @@ extension MarkdownTextEditor.Coordinator {
 
     /// Fractional source line at a y position in the text view.
     func line(atY viewY: CGFloat) -> Double? {
-        guard let textView else { return nil }
+        guard let textView, let layout = textView.layoutManager, let container = textView.textContainer else { return nil }
+        guard layout.numberOfGlyphs > 0 else { return 1 }
         let y = max(0, viewY - textView.textContainerOrigin.y)
-        if let layout = textView.textLayoutManager, let content = layout.textContentManager {
-            guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) else {
-                return y <= 0 ? 1 : Double(lines.lineCount)
-            }
-            let offset = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
-            let frame = fragment.layoutFragmentFrame
-            let fraction = frame.height > 0 ? min(max((y - frame.minY) / frame.height, 0), 0.999) : 0
-            return Double(lines.line(atOffset: offset)) + fraction
-        }
-        guard let layout = textView.layoutManager, let container = textView.textContainer else { return nil }
         let glyph = layout.glyphIndex(for: CGPoint(x: 0, y: y), in: container)
-        return Double(lines.line(atOffset: layout.characterIndexForGlyph(at: glyph)))
+        let line = lines.line(atOffset: layout.characterIndexForGlyph(at: glyph))
+        guard let rect = rect(ofLine: line, in: textView) else { return Double(line) }
+        let fraction = rect.height > 0 ? min(max((y - rect.minY) / rect.height, 0), 0.999) : 0
+        return Double(line) + fraction
+    }
+
+    /// Where a source line sits in the text container, across all its wrapped line fragments.
+    private func rect(ofLine line: Int, in textView: NSTextView) -> NSRect? {
+        guard let layout = textView.layoutManager else { return nil }
+        let glyphCount = layout.numberOfGlyphs
+        guard glyphCount > 0 else { return nil }
+        let start = lines.offset(ofLine: line)
+        let end = line < lines.lineCount ? lines.offset(ofLine: line + 1) : (textView.string as NSString).length
+        let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: start, length: end - start), actualCharacterRange: nil)
+        if glyphs.length == 0 {
+            // An empty last line has no glyphs, only the extra line fragment after the final newline.
+            let extra = layout.extraLineFragmentRect
+            return extra.height > 0 ? extra : layout.lineFragmentRect(forGlyphAt: glyphCount - 1, effectiveRange: nil)
+        }
+        let first = layout.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+        let last = layout.lineFragmentRect(forGlyphAt: NSMaxRange(glyphs) - 1, effectiveRange: nil)
+        return first.union(last)
     }
 
     /// Scrolls so the given fractional source line sits at the top, without reporting back to the sync.
     func scroll(to line: Double, placeCaret: Bool) {
         guard let textView, let scrollView else { return }
-        let whole = max(1, Int(line.rounded(.down)))
-        let fraction = line - Double(whole)
+        let whole = min(max(1, Int(line.rounded(.down))), lines.lineCount)
+        let fraction = min(max(line - Double(whole), 0), 1)
         let offset = lines.offset(ofLine: whole)
-        var y: CGFloat
-        if let layout = textView.textLayoutManager, let content = layout.textContentManager {
-            let start = content.documentRange.location
-            guard let location = content.location(start, offsetBy: offset),
-                  let upTo = NSTextRange(location: start, end: location) else { return }
-            layout.ensureLayout(for: upTo)
-            guard let fragment = layout.textLayoutFragment(for: location) else { return }
-            let frame = fragment.layoutFragmentFrame
-            y = frame.minY + CGFloat(fraction) * frame.height
-        } else if let layout = textView.layoutManager {
-            let glyphs = layout.numberOfGlyphs
-            guard glyphs > 0 else { return }
-            let glyph = min(layout.glyphIndexForCharacter(at: offset), glyphs - 1)
-            let rect = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-            y = rect.minY + CGFloat(fraction) * rect.height
-        } else {
-            return
-        }
+        guard let rect = rect(ofLine: whole, in: textView) else { return }
+        var y = rect.minY + CGFloat(fraction) * rect.height
         y += textView.textContainerOrigin.y
         if placeCaret {
             // Leave a little air above a heading the outline jumped to.

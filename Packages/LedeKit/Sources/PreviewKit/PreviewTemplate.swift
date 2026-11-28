@@ -143,7 +143,7 @@ enum PreviewTemplate {
           window.webkit?.messageHandlers?.lede?.postMessage({
             type: 'scroll',
             line: lineForY(window.scrollY),
-            reading: lineForY(window.scrollY + view * 0.3),
+            reading: lineForY(window.scrollY + Math.min(view * 0.3, Math.max(0, window.scrollY))),
             atEnd: window.scrollY + view >= document.documentElement.scrollHeight - 4,
           });
         });
