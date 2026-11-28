@@ -16,8 +16,10 @@ enum PreviewNavigation: Equatable {
     static func decide(url: URL?, userClicked: Bool) -> PreviewNavigation {
         guard let url, let scheme = url.scheme?.lowercased() else { return .cancel }
         if scheme == "about" {
-            // about:blank is the page itself; a clicked about:blank#id is an in-page anchor.
-            return userClicked && url.fragment == nil ? .cancel : .allow
+            // about:blank is the page itself; a clicked about:blank#id is an in-page anchor. Some
+            // Foundation versions don't parse a fragment out of an about: URL, so look for "#" too.
+            let isAnchor = url.fragment != nil || url.absoluteString.contains("#")
+            return userClicked && !isAnchor ? .cancel : .allow
         }
         if userClicked, externalSchemes.contains(scheme) { return .openExternally(url) }
         return .cancel
