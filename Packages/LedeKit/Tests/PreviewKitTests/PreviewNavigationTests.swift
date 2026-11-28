@@ -7,8 +7,10 @@ import Testing
         #expect(PreviewNavigation.decide(url: URL(string: "about:blank"), userClicked: false) == .allow)
     }
 
-    @Test func keepsInPageAnchors() {
-        #expect(PreviewNavigation.decide(url: URL(string: "about:blank#fn-1"), userClicked: true) == .allow)
+    @Test func keepsInPageAnchors() throws {
+        let anchor = try #require(URL(string: "about:blank#fn-1"))
+        #expect(PreviewNavigation.decide(url: anchor, userClicked: true) == .allow, "parsed as \(anchor.absoluteString)")
+        #expect(PreviewNavigation.decide(url: URL(string: "about:blank"), userClicked: true) == .cancel)
     }
 
     @Test func opensWebAndMailLinksExternally() {
