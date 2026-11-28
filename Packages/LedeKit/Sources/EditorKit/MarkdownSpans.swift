@@ -13,6 +13,7 @@ public struct MarkdownSpan: Equatable, Sendable {
         case codeBlock
         case link
         case blockQuote
+        case frontMatter
     }
 
     public let kind: Kind
@@ -25,6 +26,11 @@ public enum MarkdownSpans {
         let document = MarkdownParser().parse(text)
         var collector = Collector(converter: RangeConverter(text: text))
         collector.visit(document)
+        if let matter = FrontMatter.parse(text) {
+            let end = LineIndex(text).offset(ofLine: matter.lineCount + 1)
+            let length = min(end, (text as NSString).length)
+            collector.spans.insert(MarkdownSpan(kind: .frontMatter, range: NSRange(location: 0, length: length)), at: 0)
+        }
         return collector.spans
     }
 

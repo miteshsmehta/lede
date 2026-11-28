@@ -257,3 +257,35 @@ a.footnote-back { border-bottom: 0; font-family: var(--font-heading); }
 
 /* Quick Look can't read a document's folder: hide images it couldn't load rather than show broken icons. */
 body.static img.missing { display: none; }
+
+/* Front matter: a quiet details card above the document. */
+.front-matter {
+  margin: 0 0 2.4em;
+  padding: 1em 1.2em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--code-bg) 60%, var(--bg));
+  font-family: var(--font-heading);
+  font-size: 0.78em;
+  line-height: 1.5;
+}
+.front-matter .fm-title { margin: 0 0 0.7em; font-size: 1.25em; font-weight: 600; color: var(--heading); }
+.front-matter dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35em 1.4em; margin: 0; }
+.front-matter dl > div { display: contents; }
+.front-matter dt {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.82em;
+  font-weight: 600;
+  padding-top: 0.12em;
+}
+.front-matter dd { margin: 0; color: var(--text); }
+.front-matter .fm-tag {
+  display: inline-block;
+  margin: 0 0.35em 0.2em 0;
+  padding: 0.05em 0.6em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: var(--accent);
+}

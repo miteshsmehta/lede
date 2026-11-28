@@ -143,3 +143,14 @@ import Testing
         #expect(html.contains("More."))
     }
 }
+
+@Suite struct FrontMatterRenderTests {
+    @Test func rendersADetailsCard() {
+        let html = HTMLRenderer().render("---\ntitle: Notes\ntags: [a, b]\n---\n\nBody.")
+        #expect(html.hasPrefix("<header class=\"front-matter\" data-line=\"1\" data-end=\"5\">"))
+        #expect(html.contains("<p class=\"fm-title\">Notes</p>"))
+        #expect(html.contains("<span class=\"fm-tag\">a</span><span class=\"fm-tag\">b</span>"))
+        #expect(!html.contains("<hr"))
+        #expect(html.contains("<p data-line=\"6\""))
+    }
+}
