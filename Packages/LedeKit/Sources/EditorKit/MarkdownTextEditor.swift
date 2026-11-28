@@ -303,7 +303,9 @@ extension MarkdownTextEditor.Coordinator {
         guard !isFollowing, let line = topLine(), let textView, let scrollView else { return }
         let clip = scrollView.contentView.bounds
         let atEnd = clip.maxY >= textView.frame.height - 4
-        let reading = self.line(atY: clip.minY + clip.height * 0.3)
+        // The eye sits about a third of the way down, but at the very top it's on the first lines:
+        // ease in so the opening section is current until the page has scrolled that far.
+        let reading = self.line(atY: clip.minY + min(clip.height * 0.3, max(0, clip.minY)))
         sync?.editorDidScroll(to: line, reading: reading, atEnd: atEnd)
     }
 
