@@ -1,8 +1,15 @@
 name: CI
 
-# Manual only: macOS runners use private-repo minutes at 10x. Day-to-day builds run locally.
+# Free for public repositories. While the repo is private, macOS minutes count 10x,
+# so turn the pull_request and push triggers off again if it goes back to private.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}

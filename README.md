@@ -80,6 +80,10 @@ open Lede.xcodeproj
 
 Lede is built on [swift-markdown](https://github.com/swiftlang/swift-markdown), [highlight.js](https://highlightjs.org), [KaTeX](https://katex.org) and [Mermaid](https://mermaid.js.org), with the typefaces Alegreya, JetBrains Mono, Literata, Manrope, Outfit, Plus Jakarta Sans and Source Serif 4. Their licences are in `Packages/LedeKit/Sources/PreviewKit/Fonts/Licenses` and `Web/Licenses`.
 
+## Contributing
+
+Issues and ideas are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE)
