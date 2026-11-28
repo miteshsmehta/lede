@@ -43,6 +43,11 @@ struct ContentView: View {
     @AppStorage(SettingsKey.showOutline) private var showOutline = true
     @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
     @State private var showReadingControls = false
+    @State private var showPreviewFind = false
+    @Environment(\.controlActiveState) private var controlActiveState
+    @State private var findQuery = ""
+    @State private var findMatches = 0
+    @State private var findRequest: PreviewFindRequest?
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
     @State private var stats = TextStats("")
@@ -116,6 +121,34 @@ struct ContentView: View {
         FontChoice.body.first { $0.id == bodyFont && !$0.css.isEmpty }?.css ?? theme.fonts.body
     }
 
+    // MARK: Find in preview
+
+    private func handlePreviewFind(_ note: Notification) {
+        // Only the key window's document responds.
+        guard let raw = (note.object as? NSNumber)?.uintValue,
+              let action = NSTextFinder.Action(rawValue: Int(raw)) else { return }
+        guard controlActiveState == .key else { return }
+        switch action {
+        case .showFindInterface, .showReplaceInterface:
+            withAnimation(.easeOut(duration: 0.15)) { showPreviewFind = true }
+        case .nextMatch:
+            if showPreviewFind { runFind(backwards: false) }
+        case .previousMatch:
+            if showPreviewFind { runFind(backwards: true) }
+        default:
+            break
+        }
+    }
+
+    private func runFind(backwards: Bool) {
+        findRequest = PreviewFindRequest(query: findQuery, backwards: backwards, id: (findRequest?.id ?? 0) + 1)
+    }
+
+    private func closePreviewFind() {
+        withAnimation(.easeOut(duration: 0.15)) { showPreviewFind = false }
+        findRequest = PreviewFindRequest(query: "", id: (findRequest?.id ?? 0) + 1)
+    }
+
     private var panes: some View {
         HSplitView {
             if mode != .preview {
@@ -129,9 +162,29 @@ struct ContentView: View {
                     layout: layout,
                     documentDirectory: imageFolder,
                     scale: textScale,
-                    sync: sync
+                    sync: sync,
+                    find: findRequest,
+                    onFind: { findMatches = $0 }
                 )
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    if showPreviewFind {
+                        PreviewFindBar(
+                            query: $findQuery,
+                            matches: findMatches,
+                            accent: Color(nsColor: EditorStyle(theme: theme).accent),
+                            onNext: { runFind(backwards: false) },
+                            onPrevious: { runFind(backwards: true) },
+                            onClose: closePreviewFind
+                        )
+                        .padding(14)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .onChange(of: findQuery) { runFind(backwards: false) }
+                .onReceive(NotificationCenter.default.publisher(for: Find.previewNotification)) { note in
+                    handlePreviewFind(note)
+                }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if needsImageAccess {
                         imageAccessBanner

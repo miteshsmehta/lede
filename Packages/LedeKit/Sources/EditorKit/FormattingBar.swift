@@ -88,7 +88,9 @@ final class FormattingBar: NSVisualEffectView {
         case .link: "link"
         case .quote: "text.quote"
         case .bulletList: "list.bullet"
-        case .heading1, .heading2: nil
+        case .numberedList: "list.number"
+        case .taskList: "checklist"
+        case .heading1, .heading2, .heading3: nil
         }
     }
 
@@ -96,6 +98,7 @@ final class FormattingBar: NSVisualEffectView {
         switch action {
         case .heading1: "H1"
         case .heading2: "H2"
+        case .heading3: "H3"
         default: action.title
         }
     }

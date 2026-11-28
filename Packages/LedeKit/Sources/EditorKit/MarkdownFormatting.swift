@@ -1,8 +1,9 @@
 import Foundation
 
-/// Formatting actions offered by the selection toolbar. Pure text logic, so it is unit-tested.
+/// Formatting actions offered by the selection toolbar and the Format menu. Pure text logic, so it is unit-tested.
 public enum FormatAction: Int, CaseIterable, Sendable {
     case bold, italic, strikethrough, code, link, heading1, heading2, quote, bulletList
+    case heading3, numberedList, taskList
 
     public var title: String {
         switch self {
@@ -15,6 +16,9 @@ public enum FormatAction: Int, CaseIterable, Sendable {
         case .heading2: "Heading 2"
         case .quote: "Quote"
         case .bulletList: "Bulleted List"
+        case .heading3: "Heading 3"
+        case .numberedList: "Numbered List"
+        case .taskList: "Task List"
         }
     }
 }
@@ -38,6 +42,9 @@ public enum MarkdownFormatting {
         case .heading2: toggleLinePrefix("## ", text, selection, isHeading: true)
         case .quote: toggleLinePrefix("> ", text, selection, isHeading: false)
         case .bulletList: toggleLinePrefix("- ", text, selection, isHeading: false)
+        case .heading3: toggleLinePrefix("### ", text, selection, isHeading: true)
+        case .numberedList: toggleLinePrefix("1. ", text, selection, isHeading: false)
+        case .taskList: toggleLinePrefix("- [ ] ", text, selection, isHeading: false)
         }
     }
 
