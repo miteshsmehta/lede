@@ -3,6 +3,19 @@ import MarkdownCore
 import SwiftUI
 import WebKit
 
+/// One find-in-preview step: search for `query` forwards or backwards. Bump `id` to run it again.
+public struct PreviewFindRequest: Equatable, Sendable {
+    public var query: String
+    public var backwards: Bool
+    public var id: Int
+
+    public init(query: String, backwards: Bool = false, id: Int) {
+        self.query = query
+        self.backwards = backwards
+        self.id = id
+    }
+}
+
 /// Preview width modes.
 public enum PreviewLayout: String, CaseIterable, Identifiable, Sendable {
     /// Text at a comfortable line length; everything stays inside it.
@@ -35,6 +48,10 @@ public struct MarkdownPreview: NSViewRepresentable {
     public var scale: Double
     /// Shared scroll position with the editor and outline.
     public var sync: ScrollSync?
+    /// Latest find-in-preview request; a new `id` runs it.
+    public var find: PreviewFindRequest?
+    /// Receives the number of matches after each find.
+    public var onFind: (@MainActor (Int) -> Void)?
 
     public init(
         html: String,
@@ -42,7 +59,9 @@ public struct MarkdownPreview: NSViewRepresentable {
         layout: PreviewLayout = .readable,
         documentDirectory: URL? = nil,
         scale: Double = 1,
-        sync: ScrollSync? = nil
+        sync: ScrollSync? = nil,
+        find: PreviewFindRequest? = nil,
+        onFind: (@MainActor (Int) -> Void)? = nil
     ) {
         self.html = html
         self.themeCSS = themeCSS
@@ -50,6 +69,8 @@ public struct MarkdownPreview: NSViewRepresentable {
         self.documentDirectory = documentDirectory
         self.scale = scale
         self.sync = sync
+        self.find = find
+        self.onFind = onFind
     }
 
     public func makeCoordinator() -> Coordinator {
@@ -72,6 +93,7 @@ public struct MarkdownPreview: NSViewRepresentable {
 
     public func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.attach(sync: sync, to: webView)
+        context.coordinator.run(find, in: webView, report: onFind)
         context.coordinator.setDocumentDirectory(documentDirectory, in: webView)
         context.coordinator.show(State(html: html, css: themeCSS, layout: layout, scale: scale), in: webView)
     }
@@ -90,6 +112,20 @@ public struct MarkdownPreview: NSViewRepresentable {
         private var shown: State?
         var assets: AssetSchemeHandler?
         private weak var sync: ScrollSync?
+        private var lastFindID: Int?
+
+        func run(_ request: PreviewFindRequest?, in webView: WKWebView, report: (@MainActor (Int) -> Void)?) {
+            guard let request, request.id != lastFindID, isLoaded else { return }
+            lastFindID = request.id
+            Task { @MainActor in
+                let count = try? await webView.callAsyncJavaScript(
+                    "return lede.find(query, backwards)",
+                    arguments: ["query": request.query, "backwards": request.backwards],
+                    contentWorld: .page
+                ) as? NSNumber
+                report?(count?.intValue ?? 0)
+            }
+        }
 
         func attach(sync: ScrollSync?, to webView: WKWebView) {
             guard self.sync !== sync else { return }

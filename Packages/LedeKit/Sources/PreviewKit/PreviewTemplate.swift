@@ -358,6 +358,22 @@ enum PreviewTemplate {
           document.body.classList.toggle('wide', name === 'wide');
           markBreakouts();
         },
+        /// Selects and scrolls to the next (or previous) match and returns how many matches there are.
+        find(query, backwards) {
+          const selection = window.getSelection();
+          if (!query) { selection.removeAllRanges(); return 0; }
+          const text = content.innerText.toLowerCase();
+          const needle = query.toLowerCase();
+          let count = 0;
+          for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) count++;
+          if (count && !window.find(query, false, backwards, true, false, false, false)) {
+            selection.removeAllRanges();
+            window.find(query, false, backwards, true, false, false, false);
+          }
+          const node = selection.rangeCount ? selection.getRangeAt(0).startContainer.parentElement : null;
+          node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return count;
+        },
         scrollToLine(line, animated) {
           // Ignore the scroll events this causes so they aren't reported back to the editor.
           ignoreScrollUntil = performance.now() + (animated ? 800 : 150);

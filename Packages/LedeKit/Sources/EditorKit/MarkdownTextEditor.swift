@@ -2,6 +2,25 @@ import AppKit
 import MarkdownCore
 import SwiftUI
 
+/// A command from the app's Format menu for whichever editor has focus.
+public enum EditorCommand: Sendable {
+    case format(FormatAction)
+    case formatTable
+
+    public static let notification = Notification.Name("LedeEditorCommand")
+
+    @MainActor
+    public func send() {
+        NotificationCenter.default.post(name: Self.notification, object: Box(self))
+    }
+
+    /// Notification objects must be classes.
+    final class Box: NSObject, Sendable {
+        let command: EditorCommand
+        init(_ command: EditorCommand) { self.command = command }
+    }
+}
+
 /// Markdown source editor backed by `NSTextView` (TextKit 2), with live, theme-aware highlighting.
 public struct MarkdownTextEditor: NSViewRepresentable {
     @Binding public var text: String
@@ -115,14 +134,59 @@ public struct MarkdownTextEditor: NSViewRepresentable {
         }
 
         private func perform(_ action: FormatAction) {
-            guard let textView, let storage = textView.textStorage else { return }
+            guard let textView else { return }
             let edit = MarkdownFormatting.edit(for: action, in: textView.string, selection: textView.selectedRange())
-            guard textView.shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
+            apply(edit, to: textView, actionName: action.title)
+            updateBar(for: textView)
+        }
+
+        /// Applies an edit as one undoable change.
+        private func apply(_ edit: FormatEdit, to textView: NSTextView, actionName: String?) {
+            guard let storage = textView.textStorage,
+                  textView.shouldChangeText(in: edit.range, replacementString: edit.text) else { return }
             storage.replaceCharacters(in: edit.range, with: edit.text)
             textView.didChangeText()
             textView.setSelectedRange(edit.selection)
-            textView.undoManager?.setActionName(action.title)
-            updateBar(for: textView)
+            textView.scrollRangeToVisible(edit.selection)
+            if let actionName { textView.undoManager?.setActionName(actionName) }
+        }
+
+        // MARK: Keys and menu commands
+
+        public func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            let text = textView.string
+            let selection = textView.selectedRange()
+            let edit: FormatEdit?
+            switch selector {
+            case #selector(NSResponder.insertNewline(_:)):
+                edit = ListEditing.newline(in: text, selection: selection)
+            case #selector(NSResponder.insertTab(_:)):
+                edit = ListEditing.indent(in: text, selection: selection, outdent: false)
+            case #selector(NSResponder.insertBacktab(_:)):
+                edit = ListEditing.indent(in: text, selection: selection, outdent: true)
+            default:
+                edit = nil
+            }
+            guard let edit else { return false }
+            apply(edit, to: textView, actionName: nil)
+            return true
+        }
+
+        /// Format menu commands arrive as a notification; only the editor that has focus acts on them.
+        @objc func formatCommand(_ notification: Notification) {
+            guard let textView, textView.window?.isKeyWindow == true,
+                  textView.window?.firstResponder === textView,
+                  let command = (notification.object as? EditorCommand.Box)?.command else { return }
+            switch command {
+            case .format(let action):
+                perform(action)
+            case .formatTable:
+                guard let edit = TableFormatting.format(in: textView.string, selection: textView.selectedRange()) else {
+                    NSSound.beep()
+                    return
+                }
+                apply(edit, to: textView, actionName: "Format Table")
+            }
         }
 
         func apply(_ newStyle: EditorStyle, to textView: NSTextView) {
@@ -174,6 +238,12 @@ extension MarkdownTextEditor.Coordinator {
             self.scrollView = scrollView
             self.textView = textView
             scrollView.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(formatCommand(_:)),
+                name: EditorCommand.notification,
+                object: nil
+            )
             NotificationCenter.default.addObserver(
                 self,
                 selector: #selector(boundsDidChange(_:)),
