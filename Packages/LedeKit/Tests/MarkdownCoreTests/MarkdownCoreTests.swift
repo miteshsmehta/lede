@@ -1,3 +1,4 @@
+import Observation
 import MarkdownCore
 import Testing
 
@@ -74,6 +75,38 @@ import Testing
         #expect(sync.currentLine == 52)
         sync.previewDidScroll(to: 41, reading: 53, atEnd: true)
         #expect(sync.currentLine == Int.max)
+    }
+
+    @MainActor @Test func currentSectionChangesOnlyBetweenSections() {
+        let sync = ScrollSync()
+        sync.sectionLines = [5, 20, .max, 40]
+        #expect(sync.currentSection == nil)
+        sync.editorDidScroll(to: 6)
+        #expect(sync.currentSection == 0)
+        sync.editorDidScroll(to: 19)
+        #expect(sync.currentSection == 0)
+        sync.editorDidScroll(to: 25)
+        #expect(sync.currentSection == 1)
+        sync.editorDidScroll(to: 45)
+        #expect(sync.currentSection == 3)
+        sync.editorDidScroll(to: 2, atEnd: true)
+        #expect(sync.currentSection == 3)
+        sync.sectionLines = [1]
+        #expect(sync.currentSection == 0)
+    }
+
+    @MainActor @Test func scrollingWithinASectionDoesNotNotifyObservers() {
+        let sync = ScrollSync()
+        sync.sectionLines = [1, 30]
+        sync.editorDidScroll(to: 2)
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let changes = Counter()
+        func track() { withObservationTracking { _ = sync.currentSection } onChange: { changes.value += 1 } }
+        track()
+        for line in stride(from: 3.0, to: 29, by: 0.5) { sync.editorDidScroll(to: line) }
+        #expect(changes.value == 0)
+        sync.editorDidScroll(to: 31)
+        #expect(changes.value == 1)
     }
 }
 
