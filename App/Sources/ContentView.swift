@@ -41,6 +41,8 @@ struct ContentView: View {
     @AppStorage(SettingsKey.headingFont) private var headingFont = ""
     @AppStorage(SettingsKey.syncScrolling) private var syncScrolling = true
     @AppStorage(SettingsKey.showOutline) private var showOutline = true
+    @AppStorage(SettingsKey.appearance) private var appearance: AppearanceMode = .system
+    @State private var showReadingControls = false
     @State private var sync = ScrollSync()
     @State private var outline: [OutlineItem] = []
     @State private var stats = TextStats("")
@@ -75,7 +77,11 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: showOutline)
         .focusedSceneValue(\.exportContext, exportContext)
-        .onAppear { sync.isEnabled = syncScrolling }
+        .onAppear {
+            sync.isEnabled = syncScrolling
+            appearance.apply()
+        }
+        .onChange(of: appearance) { appearance.apply() }
         .onChange(of: syncScrolling) { sync.isEnabled = syncScrolling }
     }
 
@@ -164,17 +170,15 @@ struct ContentView: View {
                 }
                 .help("Choose how wide the preview runs")
 
-                Menu {
-                    Picker("Theme", selection: $themeID) {
-                        ForEach(Theme.builtIn) { theme in
-                            Text(theme.name).tag(theme.id)
-                        }
-                    }
-                    .pickerStyle(.inline)
+                Button {
+                    showReadingControls.toggle()
                 } label: {
-                    Label("Theme", systemImage: "textformat")
+                    Label("Appearance and type", systemImage: "textformat.size")
                 }
-                .help("Choose a theme")
+                .help("Appearance, typeface and text size")
+                .popover(isPresented: $showReadingControls, arrowEdge: .bottom) {
+                    ReadingControls(accent: Color(nsColor: EditorStyle(theme: theme).accent))
+                }
             }
         }
         .task(id: document.text) {
