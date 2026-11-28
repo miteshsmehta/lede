@@ -47,7 +47,7 @@ Requires macOS 14 Sonoma or later.
 
 1. Download `Lede-<version>.zip` from [Releases](../../releases) and unzip it.
 2. Move **Lede** to your Applications folder.
-3. Lede isn't notarized yet, so macOS blocks the first launch. Right-click Lede, choose **Open**, then **Open** again. Or run:
+3. Lede isn't notarized yet, so macOS blocks the first launch. Open Lede once, then go to **System Settings › Privacy & Security**, click **Open Anyway** next to the message about Lede, and confirm. Or run:
 
    ```sh
    xattr -dr com.apple.quarantine /Applications/Lede.app
