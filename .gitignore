@@ -19,3 +19,7 @@ build/
 
 # Local visual checks
 design/screenshots/
+
+# Local planning notes (kept on disk, not in the repo)
+PLAN.md
+FEATURES.md

@@ -144,6 +144,14 @@ public final class DocumentExporter: NSObject, WKNavigationDelegate {
         return webView
     }
 
+    public func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        // The export page never navigates; links stay inert while it renders offscreen.
+        PreviewNavigation.decide(url: navigationAction.request.url, userClicked: false) == .allow ? .allow : .cancel
+    }
+
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded?.resume()
         loaded = nil
